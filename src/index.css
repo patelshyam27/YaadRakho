@@ -1,0 +1,420 @@
+@import "tailwindcss";
+@custom-variant dark (&:where(.dark, .dark *));
+
+@theme {
+  --font-sans: "Plus Jakarta Sans", ui-sans-serif, system-ui, sans-serif;
+  --font-mono: "JetBrains Mono", ui-monospace, SFMono-Regular, monospace;
+}
+
+:root {
+  color-scheme: light;
+  --ease-out-quint: cubic-bezier(0.16, 1, 0.3, 1);
+  --surface-canvas: #f6f8fb;
+  --surface-card: #ffffff;
+  --border-hairline: #e2e8f0;
+}
+
+.dark {
+  color-scheme: dark;
+  --surface-canvas: #0b1120;
+  --surface-card: #111827;
+  --border-hairline: #1e293b;
+}
+
+html {
+  scroll-behavior: smooth;
+}
+
+body {
+  font-family: var(--font-sans);
+  overflow-x: hidden;
+  background-color: var(--surface-canvas);
+}
+
+.tabular-nums {
+  font-variant-numeric: tabular-nums;
+}
+
+/* Subtle architectural grid texture for editorial landing sections */
+.bg-subtle-grid {
+  background-image:
+    linear-gradient(to right, rgba(15, 23, 42, 0.04) 1px, transparent 1px),
+    linear-gradient(to bottom, rgba(15, 23, 42, 0.04) 1px, transparent 1px);
+  background-size: 48px 48px;
+}
+
+.dark .bg-subtle-grid {
+  background-image:
+    linear-gradient(to right, rgba(148, 163, 184, 0.05) 1px, transparent 1px),
+    linear-gradient(to bottom, rgba(148, 163, 184, 0.05) 1px, transparent 1px);
+  background-size: 48px 48px;
+}
+
+/* Smooth focus rings for accessible interactive polish */
+button:focus-visible,
+a:focus-visible,
+input:focus-visible,
+select:focus-visible,
+textarea:focus-visible {
+  outline: 2px solid #2563eb;
+  outline-offset: 2px;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  html {
+    scroll-behavior: auto;
+  }
+  *,
+  *::before,
+  *::after {
+    animation-duration: 0.01ms !important;
+    animation-iteration-count: 1 !important;
+    transition-duration: 0.01ms !important;
+  }
+}
+
+/* Refined thin scrollbar */
+::-webkit-scrollbar {
+  width: 6px;
+  height: 6px;
+}
+
+::-webkit-scrollbar-track {
+  background: transparent;
+}
+
+::-webkit-scrollbar-thumb {
+  background: rgba(148, 163, 184, 0.45);
+  border-radius: 9999px;
+}
+
+::-webkit-scrollbar-thumb:hover {
+  background: rgba(100, 116, 139, 0.65);
+}
+
+.dark ::-webkit-scrollbar-thumb {
+  background: rgba(71, 85, 105, 0.55);
+}
+
+.no-scrollbar {
+  -ms-overflow-style: none;
+  scrollbar-width: none;
+}
+
+.no-scrollbar::-webkit-scrollbar {
+  display: none;
+}
+
+/* WhatsApp-style Smart Assistant Wallpaper (pure CSS, zero external images) */
+.wa-chat-bg {
+  background-color: #efeae2;
+  background-image:
+    radial-gradient(rgba(11, 20, 26, 0.045) 1px, transparent 1px),
+    radial-gradient(rgba(0, 168, 132, 0.055) 1.2px, transparent 1.2px);
+  background-size: 28px 28px, 56px 56px;
+  background-position: 0 0, 14px 14px;
+}
+
+.dark .wa-chat-bg {
+  background-color: #0b141a;
+  background-image:
+    radial-gradient(rgba(255, 255, 255, 0.04) 1px, transparent 1px),
+    radial-gradient(rgba(0, 168, 132, 0.065) 1.2px, transparent 1.2px);
+  background-size: 28px 28px, 56px 56px;
+  background-position: 0 0, 14px 14px;
+}
+
+/* Subtle WhatsApp bubble tails */
+.wa-bubble-in {
+  border-top-left-radius: 0.25rem;
+}
+
+.wa-bubble-out {
+  border-top-right-radius: 0.25rem;
+}
+
+@keyframes wa-bounce {
+  0%, 60%, 100% {
+    transform: translateY(0);
+    opacity: 0.45;
+  }
+  30% {
+    transform: translateY(-4px);
+    opacity: 1;
+  }
+}
+
+.wa-dot {
+  animation: wa-bounce 1.25s infinite ease-in-out;
+}
+.wa-dot:nth-child(2) {
+  animation-delay: 0.18s;
+}
+.wa-dot:nth-child(3) {
+  animation-delay: 0.36s;
+}
+
+/* Tactile interactive card lift & press feedback across devices */
+.interactive-card {
+  transition: transform 180ms var(--ease-out-quint), border-color 180ms ease, box-shadow 180ms ease;
+}
+
+.interactive-card:hover {
+  transform: translateY(-2px);
+  box-shadow: 0 8px 20px -10px rgba(15, 23, 42, 0.14);
+}
+
+.dark .interactive-card:hover {
+  box-shadow: 0 8px 22px -10px rgba(0, 0, 0, 0.55);
+}
+
+.interactive-press {
+  transition: transform 120ms var(--ease-out-quint), background-color 150ms ease, border-color 150ms ease, opacity 150ms ease;
+}
+
+.interactive-press:active {
+  transform: scale(0.97);
+}
+
+/* Golden Indian Rupee coin 3D spin */
+@keyframes coin-spin-3d {
+  0% { transform: rotateY(0deg); }
+  100% { transform: rotateY(360deg); }
+}
+
+.coin-spin {
+  animation: coin-spin-3d 0.85s linear infinite;
+  transform-style: preserve-3d;
+}
+
+/* Mascot idle float & reactions */
+@keyframes mascot-float {
+  0%, 100% { transform: translateY(0px); }
+  50% { transform: translateY(-4px); }
+}
+
+@keyframes mascot-shake {
+  0%, 100% { transform: translateX(0) rotate(0deg); }
+  20% { transform: translateX(-3px) rotate(-2deg); }
+  40% { transform: translateX(3px) rotate(2deg); }
+  60% { transform: translateX(-2px) rotate(-1deg); }
+  80% { transform: translateX(2px) rotate(1deg); }
+}
+
+@keyframes mascot-blink {
+  0%, 92%, 100% { transform: scaleY(1); }
+  95% { transform: scaleY(0.1); }
+}
+
+@keyframes sweat-drop {
+  0% { transform: translateY(0); opacity: 0; }
+  25% { opacity: 1; }
+  100% { transform: translateY(10px); opacity: 0; }
+}
+
+@keyframes bell-ring {
+  0%, 100% { transform: rotate(0deg); }
+  15% { transform: rotate(14deg); }
+  30% { transform: rotate(-12deg); }
+  45% { transform: rotate(9deg); }
+  60% { transform: rotate(-6deg); }
+  75% { transform: rotate(3deg); }
+}
+
+.mascot-float {
+  animation: mascot-float 3s ease-in-out infinite;
+}
+
+.mascot-shake {
+  animation: mascot-shake 0.55s ease-in-out infinite;
+}
+
+.mascot-blink {
+  transform-origin: center;
+  animation: mascot-blink 4s infinite;
+}
+
+@keyframes mascot-talk {
+  0%, 100% { transform: scaleY(0.55); }
+  50% { transform: scaleY(1.25); }
+}
+
+.mascot-talk {
+  transform-box: fill-box;
+  transform-origin: center;
+  animation: mascot-talk 0.24s ease-in-out infinite;
+}
+
+.mascot-sweat {
+  animation: sweat-drop 1.4s ease-in infinite;
+}
+
+.bell-ring {
+  transform-origin: top center;
+  animation: bell-ring 1.6s ease-in-out infinite;
+}
+
+/* Subscription Solar System slow smooth orbit */
+@keyframes orbit-spin {
+  from { transform: rotate(0deg); }
+  to { transform: rotate(360deg); }
+}
+
+@keyframes orbit-counter {
+  from { transform: rotate(0deg); }
+  to { transform: rotate(-360deg); }
+}
+
+.orbit-ring {
+  animation: orbit-spin 26s linear infinite;
+}
+
+.orbit-planet-upright {
+  animation: orbit-counter 26s linear infinite;
+}
+
+/* Paused subscription floating Zzz */
+@keyframes zzz-float {
+  0%, 100% { transform: translateY(0px) rotate(-6deg); opacity: 0.65; }
+  50% { transform: translateY(-4px) rotate(6deg); opacity: 1; }
+}
+
+.zzz-float {
+  animation: zzz-float 2.2s ease-in-out infinite;
+}
+
+/* Renewal Radar Sweep */
+@keyframes radar-sweep {
+  from { transform: rotate(0deg); }
+  to { transform: rotate(360deg); }
+}
+
+.radar-sweep {
+  animation: radar-sweep 4.2s linear infinite;
+}
+
+/* Overspend money-burning flame flicker */
+@keyframes flame-flicker {
+  0%, 100% { transform: scale(1) rotate(-3deg); opacity: 0.92; }
+  50% { transform: scale(1.15) rotate(4deg); opacity: 1; }
+}
+
+.flame-flicker {
+  animation: flame-flicker 0.65s ease-in-out infinite;
+}
+
+/* Falling balance elevator drop */
+@keyframes elevator-drop {
+  0% { transform: translateY(-10px); opacity: 0.5; }
+  65% { transform: translateY(2px); opacity: 1; }
+  100% { transform: translateY(0); opacity: 1; }
+}
+
+.elevator-drop {
+  animation: elevator-drop 0.45s cubic-bezier(0.22, 1, 0.36, 1);
+}
+
+/* Calendar flip micro animation */
+@keyframes calendar-flip {
+  0% { transform: perspective(400px) rotateX(0deg); }
+  45% { transform: perspective(400px) rotateX(-75deg); opacity: 0.7; }
+  100% { transform: perspective(400px) rotateX(0deg); opacity: 1; }
+}
+
+.calendar-flip {
+  animation: calendar-flip 0.55s ease-out;
+}
+
+/* Privacy Blur Mode — blurs all currency/numeric readouts across the app */
+.privacy-blur .font-mono,
+.privacy-blur .tabular-nums {
+  filter: blur(7px);
+  user-select: none;
+  transition: filter 180ms ease;
+}
+
+.privacy-blur .font-mono:hover,
+.privacy-blur .tabular-nums:hover {
+  filter: blur(0px);
+}
+
+/* Clean print stylesheet for monthly PDF reports */
+@media print {
+  header,
+  aside,
+  nav,
+  .no-print {
+    display: none !important;
+  }
+  body {
+    background: #ffffff !important;
+    color: #0f172a !important;
+  }
+}
+
+/* ATM receipt slow dispense from slot */
+@keyframes atm-receipt-dispense {
+  0% { transform: translateY(-88%); opacity: 0.35; }
+  25% { transform: translateY(-55%); opacity: 0.9; }
+  100% { transform: translateY(0%); opacity: 1; }
+}
+
+.atm-receipt-slide {
+  animation: atm-receipt-dispense 1.45s cubic-bezier(0.22, 1, 0.36, 1) forwards;
+}
+
+@keyframes atm-led-blink {
+  0%, 49% { opacity: 1; box-shadow: 0 0 10px rgba(16, 185, 129, 0.95); }
+  50%, 100% { opacity: 0.25; box-shadow: none; }
+}
+
+.atm-led-blink {
+  animation: atm-led-blink 0.55s steps(1, end) infinite;
+}
+
+/* Cash-counting machine note whip */
+@keyframes cash-note-whip {
+  0% { transform: translateY(-18px) rotateX(10deg) scale(0.95); opacity: 0; }
+  25% { opacity: 1; }
+  75% { opacity: 1; }
+  100% { transform: translateY(28px) rotateX(-18deg) scale(0.92); opacity: 0; }
+}
+
+.cash-note-whip {
+  animation: cash-note-whip 0.24s linear infinite;
+}
+
+/* Currency note fold-to-airplane intro */
+@keyframes note-fold-morph {
+  0% { transform: perspective(500px) rotateX(0deg) scale(1); opacity: 1; }
+  55% { transform: perspective(500px) rotateX(62deg) skewX(-18deg) scale(0.75); opacity: 0.95; }
+  100% { transform: perspective(500px) rotateX(75deg) scale(0.15); opacity: 0; }
+}
+
+.note-fold-morph {
+  animation: note-fold-morph 0.55s ease-in forwards;
+}
+
+/* Soap bubble gentle wobble */
+@keyframes bubble-shimmer {
+  0%, 100% { border-radius: 50%; }
+  33% { border-radius: 48% 52% 51% 49% / 51% 48% 52% 49%; }
+  66% { border-radius: 52% 48% 49% 51% / 49% 52% 48% 51%; }
+}
+
+.soap-bubble {
+  animation: bubble-shimmer 5.5s ease-in-out infinite;
+}
+
+/* Golden Scratch Card metallic shimmer */
+@keyframes gold-shimmer {
+  0% { background-position: -200% 0; }
+  100% { background-position: 200% 0; }
+}
+
+.gold-shimmer {
+  background-size: 200% 100%;
+  animation: gold-shimmer 3s linear infinite;
+}
+
+

@@ -1,0 +1,1601 @@
+Act as a senior full-stack developer, database architect,
+Telegram Bot developer, fintech product engineer and professional
+UI/UX designer.
+
+I have already developed a Subscription Tracker application with
+subscription management, renewal reminders, authentication and
+Telegram Bot integration.
+
+Now extend my EXISTING application by implementing a complete
+Expense Tracker with proactive overspending alerts and complete
+two-way Telegram integration.
+
+Users must be able to manage their expenses through both the
+website and Telegram.
+
+Telegram must work as a fully functional alternative interface
+for the Expense Tracker, instead of only receiving notifications.
+
+====================================================
+1. STRICT DEVELOPMENT REQUIREMENTS
+====================================================
+
+- Do not recreate the existing application.
+- Do not change the existing application name.
+- Preserve the existing UI design and branding.
+- Preserve existing authentication.
+- Preserve existing subscription management.
+- Preserve existing Telegram renewal reminders.
+- Reuse the existing Telegram Bot.
+- Reuse the existing database wherever possible.
+- Integrate expenses and subscriptions into one platform.
+- Implement real backend functionality.
+- All data must synchronize between Telegram and the website.
+- All buttons and features must be functional.
+
+STRICTLY REMOVE AND AVOID:
+
+- Gemini API
+- OpenAI API
+- AI financial assistants
+- AI chatbots
+- AI receipt scanners
+- AI-generated recommendations
+- Machine learning models
+- Paid notification APIs
+- Paid automation services
+- Paid database requirements
+- Mandatory billing activation
+- Credit card requirements
+- Fake functionality
+- Hardcoded financial data
+
+All financial calculations, spending predictions, recommendations
+and alerts must use normal programming logic, mathematical formulas
+and rule-based conditions.
+
+The application must not require any AI API key.
+
+====================================================
+2. ORIGINAL HACKATHON PROBLEM STATEMENT
+====================================================
+
+EXPENSE & SUBSCRIPTION TRACKER
+
+Most people find out they have overspent — or got charged for
+a forgotten subscription — after the money is gone.
+
+Build an expense and subscription tracker that warns them
+before that happens.
+
+The main objective is to provide proactive financial warnings
+before users overspend or face unexpected subscription charges.
+
+====================================================
+3. ZERO-COST TECHNOLOGY ARCHITECTURE
+====================================================
+
+Use technologies that can operate without paid subscriptions
+or mandatory billing activation.
+
+Preferred frontend:
+
+- Existing React.js application
+- TypeScript
+- Tailwind CSS
+- Lucide React
+- Recharts
+- Framer Motion
+
+Backend options:
+
+- Existing compatible backend
+- Cloudflare Workers Free Tier
+- Cloudflare Cron Triggers within free-tier limits
+- Supabase Free Tier
+- Firebase Spark Plan where supported
+- Google Apps Script for lightweight scheduled automation
+  where compatible
+
+Database options:
+
+- Existing free database
+- Firebase Firestore Spark Plan
+- Supabase Free PostgreSQL
+- Cloudflare D1 Free Tier
+
+Notifications:
+
+- Official Telegram Bot API
+
+Hosting options:
+
+- Cloudflare Pages
+- Existing compatible free hosting
+
+IMPORTANT:
+
+Select one coherent architecture compatible with the existing
+project. Do not unnecessarily combine all listed services.
+
+Do not introduce Firebase Cloud Functions, Google Cloud Scheduler
+or any other service if it requires mandatory billing activation.
+
+If the existing implementation depends on paid infrastructure,
+provide a compatible zero-cost alternative without losing
+existing functionality or user data.
+
+Use server-side scheduled automation for background reminders.
+
+Do not depend on the browser remaining open.
+
+Optimize database reads, writes and scheduled jobs to remain
+within free-tier quotas.
+
+Provide a README explaining:
+
+- Selected free services
+- Free-tier limitations
+- Deployment instructions
+- Required environment variables
+- How to configure Telegram
+- How to configure scheduled tasks
+- How to avoid unexpected charges
+
+Never promise unlimited free hosting.
+
+====================================================
+4. UPDATED NAVIGATION
+====================================================
+
+Update the existing application navigation.
+
+MAIN MENU:
+
+- Dashboard
+- Expenses
+- Budget Planner
+- Subscriptions
+- Upcoming Renewals
+- Financial Calendar
+- Analytics
+- Smart Alerts
+- Telegram Integration
+- Settings
+
+Add a floating quick action button containing:
+
+- Add Expense
+- Add Subscription
+- Check Affordability
+- Set Budget
+
+Remove all AI-related pages, buttons, components and settings.
+
+====================================================
+5. FINANCIAL SETUP
+====================================================
+
+Create a financial setup screen for new users.
+
+Fields:
+
+- Monthly Income (Optional)
+- Monthly Pocket Money (Optional)
+- Monthly Spending Budget
+- Monthly Savings Goal (Optional)
+- Daily Spending Limit (Optional)
+- Currency (Default INR)
+- Budget Reset Date
+- Preferred Time Zone
+- Telegram Alert Preferences
+
+Default Time Zone: Asia/Kolkata
+
+Example:
+
+Monthly Income: ₹30,000
+Monthly Budget: ₹20,000
+Savings Goal: ₹10,000
+
+Allow students to use the application without entering
+salary or income information.
+
+Allow users to configure and update the same financial
+settings directly through Telegram.
+
+====================================================
+6. UNIFIED DASHBOARD
+====================================================
+
+Create a modern financial dashboard containing:
+
+1. Monthly Budget
+2. Total Expenses
+3. Remaining Budget
+4. Today's Spending
+5. Weekly Spending
+6. Monthly Subscription Burn
+7. Upcoming Subscription Payments
+8. Safe Available Spending
+9. Safe Daily Spending Limit
+10. Estimated Month-End Expenses
+11. Estimated Savings
+12. Budget Health Status
+
+Display:
+
+- Monthly Budget Progress Bar
+- Category-wise Expense Chart
+- Expense vs Subscription Chart
+- Daily Spending Graph
+- Recent Transactions
+- Upcoming Payments
+- Budget Warnings
+- Spending Predictions
+- Telegram Connection Status
+
+All values must update automatically whenever data
+changes through either Telegram or the website.
+
+====================================================
+7. EXPENSE MANAGEMENT
+====================================================
+
+Create a complete expense management system.
+
+ADD EXPENSE FORM:
+
+- Expense Name
+- Amount
+- Category
+- Date
+- Time
+- Payment Method
+- Merchant Name (Optional)
+- Notes (Optional)
+- Expense Type
+- Recurring Frequency (Optional)
+
+EXPENSE CATEGORIES:
+
+- Food & Dining
+- Transportation
+- Shopping
+- Education
+- Entertainment
+- Healthcare
+- Rent
+- Electricity
+- Travel
+- Groceries
+- Subscriptions
+- Personal Care
+- Mobile Recharge
+- Fuel
+- Business
+- Other
+- Custom Category
+
+PAYMENT METHODS:
+
+- Cash
+- UPI
+- Credit Card
+- Debit Card
+- Net Banking
+- Wallet
+- Other
+
+FEATURES:
+
+- Add Expense
+- Edit Expense
+- Delete Expense
+- View Expense Details
+- Search Expenses
+- Filter by Category
+- Filter by Payment Method
+- Filter by Date
+- Sort by Amount
+- Sort by Date
+- Recurring Expenses
+- Export CSV
+- Daily Expense History
+- Weekly Expense History
+- Monthly Expense History
+- Yearly Expense History
+
+Allow every major expense management operation
+through Telegram as well.
+
+====================================================
+8. COMPLETE TWO-WAY TELEGRAM INTEGRATION
+====================================================
+
+THIS IS ONE OF THE MOST IMPORTANT REQUIREMENTS.
+
+The existing Telegram Bot must become a complete
+Expense and Subscription Management Bot.
+
+Users should be able to manage their financial information
+without opening the website.
+
+Telegram must support:
+
+- Add Expense
+- Edit Expense
+- Delete Expense
+- View Expenses
+- Search Expenses
+- View Expense Details
+- View Today's Spending
+- View Weekly Spending
+- View Monthly Spending
+- View Yearly Spending
+- Set Monthly Budget
+- Edit Monthly Budget
+- Set Category Budget
+- Check Remaining Budget
+- Check Safe Spending Limit
+- Check Upcoming Payments
+- Check Subscription Information
+- View Spending Analytics
+- Check Affordability
+- Set Custom Alerts
+- Manage Notification Preferences
+- Download Expense Reports
+- View Financial Summary
+- Manage Recurring Expenses
+
+All operations must use the same database and backend
+business logic as the website.
+
+Every change made in Telegram must appear on the website.
+
+Every change made on the website must be available
+immediately through Telegram queries.
+
+Do not create separate storage for Telegram users.
+
+====================================================
+9. TELEGRAM MAIN MENU
+====================================================
+
+When users send /start or /menu, display an interactive
+Telegram keyboard.
+
+WELCOME MESSAGE:
+
+👋 Welcome back, Shyam!
+
+Manage your expenses, subscriptions and budgets
+directly from Telegram.
+
+💰 Monthly Budget: ₹20,000
+💸 Total Expenses: ₹12,000
+💵 Remaining: ₹8,000
+🔄 Upcoming Payments: ₹2,000
+🟢 Safe to Spend: ₹6,000
+
+Choose an option below.
+
+TELEGRAM MENU BUTTONS:
+
+[➕ Add Expense]       [📋 Expenses]
+
+[💰 Budget]            [📊 Analytics]
+
+[📅 Today]             [📆 This Month]
+
+[🔄 Subscriptions]     [⏰ Upcoming]
+
+[🛒 Can I Buy?]        [💵 Balance]
+
+[🔔 Alerts]            [📥 Reports]
+
+[⚙️ Settings]          [🌐 Website]
+
+Use Telegram Reply Keyboards and Inline Keyboards
+where appropriate.
+
+Provide Back, Cancel and Main Menu buttons throughout
+all conversational flows.
+
+Users must be able to operate the bot using buttons
+without memorizing commands.
+
+====================================================
+10. TELEGRAM COMMANDS
+====================================================
+
+Implement the following working commands.
+
+GENERAL COMMANDS:
+
+/start
+Connect the Telegram account or display the main menu.
+
+/menu
+Open the interactive main menu.
+
+/dashboard
+Display the complete financial dashboard.
+
+/help
+Display available commands and examples.
+
+/cancel
+Cancel the current operation.
+
+/settings
+Manage account and notification preferences.
+
+EXPENSE COMMANDS:
+
+/add
+Start interactive expense entry.
+
+/add 250 food pizza
+Quickly prepare a ₹250 food expense.
+
+/expenses
+Display recent expenses.
+
+/edit
+Select and edit an expense.
+
+/delete
+Select and delete an expense.
+
+/undo
+Review and undo the latest eligible expense.
+
+/search pizza
+Search matching transactions.
+
+/today
+Display today's expenses and renewals.
+
+/yesterday
+Display yesterday's expenses.
+
+/weekly
+Display the current week's expenses.
+
+/monthly
+Display monthly expenses and subscription information.
+
+/yearly
+Display yearly expenses and subscription information.
+
+/history
+View complete expense history with pagination.
+
+/category
+View category-wise spending.
+
+/payment
+View payment-method-wise expenses.
+
+/recurring
+Manage recurring expenses and bills.
+
+BUDGET COMMANDS:
+
+/budget
+View the current monthly budget.
+
+/setbudget 20000
+Set the monthly budget to ₹20,000.
+
+/setcategory food 5000
+Set the food budget to ₹5,000.
+
+/balance
+Display the remaining budget and safe spending amount.
+
+/daily
+Display the recommended daily spending limit.
+
+/savings
+Display estimated savings.
+
+/prediction
+Display projected month-end expenses.
+
+/canibuy 2500 headphones
+Check whether a purchase is affordable.
+
+/income
+View or update monthly income.
+
+/goal
+View or update savings goals.
+
+SUBSCRIPTION COMMANDS:
+
+/subscriptions
+Display all subscriptions.
+
+/addsub
+Add a subscription interactively.
+
+/upcoming
+Display upcoming subscription renewals.
+
+/renew
+Mark a selected subscription as renewed.
+
+/pause
+Pause a selected subscription in the tracker.
+
+/resume
+Resume a selected subscription.
+
+/reminders
+Manage subscription reminder preferences.
+
+REPORT COMMANDS:
+
+/report
+Display financial report options.
+
+/analytics
+Display spending analytics.
+
+/export
+Download an expense CSV report.
+
+/top
+Display the largest expenses and highest spending categories.
+
+/compare
+Compare current and previous periods.
+
+ALERT COMMANDS:
+
+/alerts
+Manage all notification preferences.
+
+/setalert 80
+Configure a budget warning threshold.
+
+/largeexpense 2000
+Set the large expense warning amount.
+
+/summary
+Manage daily, weekly and monthly summaries.
+
+/stop
+Disable Telegram notifications.
+
+/enable
+Enable Telegram notifications again.
+
+Preserve existing subscription commands.
+
+When commands overlap, combine the information in a single
+response or offer a submenu.
+
+====================================================
+11. TELEGRAM INTERACTIVE EXPENSE ENTRY
+====================================================
+
+Implement a complete conversational expense entry system.
+
+EXAMPLE FLOW:
+
+USER:
+Clicks "➕ Add Expense"
+
+BOT:
+💰 Enter the expense amount.
+
+USER:
+250
+
+BOT:
+📂 Select a category.
+
+[🍔 Food]       [🚗 Transport]
+[🛍 Shopping]   [📚 Education]
+[🎬 Movies]     [⛽ Fuel]
+[🏥 Health]     [📦 Other]
+
+USER:
+Food
+
+BOT:
+📝 Enter the expense name.
+
+USER:
+Pizza
+
+BOT:
+💳 Select payment method.
+
+[Cash] [UPI] [Card] [Other]
+
+USER:
+UPI
+
+BOT:
+📅 Select expense date.
+
+[Today] [Yesterday] [Custom Date]
+
+USER:
+Today
+
+BOT:
+Please confirm your expense.
+
+🍕 Expense: Pizza
+💰 Amount: ₹250
+📂 Category: Food
+💳 Payment: UPI
+📅 Date: Today
+
+[✅ Confirm] [✏️ Edit] [❌ Cancel]
+
+After confirmation:
+
+BOT:
+
+✅ Expense Added Successfully!
+
+🍕 Pizza — ₹250
+
+📊 Updated Financial Summary
+
+💸 Monthly Expenses: ₹8,250
+💰 Monthly Budget: ₹10,000
+💵 Remaining Budget: ₹1,750
+🔄 Upcoming Payments: ₹1,000
+🟢 Safe to Spend: ₹750
+
+⚠️ You have used 82.5% of your monthly budget.
+
+[➕ Add Another] [📊 Dashboard] [🏠 Menu]
+
+Store the expense only after confirmation.
+
+Persist conversation state securely in the database
+so server restarts do not break unfinished operations.
+
+Validate user input at every step.
+
+Add session expiration, cancel and restart options.
+
+====================================================
+12. QUICK EXPENSE ENTRY WITHOUT AI
+====================================================
+
+Implement a lightweight rule-based expense parser
+using regular expressions, keyword dictionaries
+and normal programming logic.
+
+Do not use any AI API.
+
+Support inputs such as:
+
+/add 150 food lunch
+/add 500 petrol
+/add 250 shopping tshirt
+
+150 food lunch
+₹200 coffee
+500 petrol
+100 auto
+300 pizza
+250 recharge
+1200 groceries
+
+Automatically identify categories using keyword mappings.
+
+Example mappings:
+
+Pizza, Tea, Coffee, Lunch, Dinner, Restaurant
+= Food
+
+Petrol, Diesel, Auto, Bus, Taxi, Uber
+= Transportation or Fuel
+
+Amazon, Flipkart, Clothes, Shoes
+= Shopping
+
+Books, College, Fees, Courses
+= Education
+
+Netflix, Spotify, Prime
+= Subscriptions
+
+If the input is unclear, ask the user to select
+the appropriate category.
+
+Always show an editable confirmation before saving.
+
+Do not interpret unrelated Telegram messages
+as financial transactions.
+
+====================================================
+13. VIEW EXPENSE INFORMATION IN TELEGRAM
+====================================================
+
+Users must be able to access all important expense
+information directly inside Telegram.
+
+EXAMPLE: /today
+
+📅 Today's Expense Report
+
+🍔 Lunch                 ₹150
+🚗 Transportation        ₹100
+☕ Coffee                 ₹50
+🛍 Shopping             ₹500
+
+━━━━━━━━━━━━━━━━━━
+
+💸 Total Spent: ₹800
+🎯 Daily Allowance: ₹600
+⚠️ Above Allowance: ₹200
+
+[View Details] [Add Expense] [Menu]
+
+
+EXAMPLE: /monthly
+
+📊 Monthly Financial Report
+
+💰 Monthly Budget: ₹20,000
+💸 Total Expenses: ₹12,500
+💵 Remaining Budget: ₹7,500
+🔄 Upcoming Payments: ₹2,000
+🟢 Safe to Spend: ₹5,500
+
+Category Breakdown:
+
+🍔 Food: ₹4,000
+🚗 Transport: ₹2,500
+🛍 Shopping: ₹3,000
+🔄 Subscriptions: ₹2,000
+📦 Others: ₹1,000
+
+📈 Budget Used: 62.5%
+
+[Categories] [Transactions] [Download CSV]
+
+
+EXAMPLE: /balance
+
+💰 Financial Balance
+
+Monthly Budget: ₹20,000
+Total Expenses: ₹12,000
+Remaining Budget: ₹8,000
+
+Reserved Payments:
+
+Netflix: ₹649
+Spotify: ₹119
+Other Bills: ₹1,232
+
+Total Reserved: ₹2,000
+
+🟢 Safe to Spend: ₹6,000
+📅 Remaining Days: 15
+🎯 Safe Daily Limit: ₹400
+
+[View Upcoming] [Check Purchase]
+
+
+EXAMPLE: /category
+
+📊 Category-wise Spending
+
+🍔 Food
+₹4,000 / ₹5,000 — 80%
+
+🚗 Transport
+₹2,000 / ₹3,000 — 66.67%
+
+🛍 Shopping
+₹2,800 / ₹3,000 — 93.33%
+
+⚠️ Shopping is close to its budget limit.
+
+[Food] [Transport] [Shopping] [More]
+
+All financial information must be dynamically
+calculated from the authenticated user's records.
+
+Use pagination for long lists.
+
+====================================================
+14. EDIT AND DELETE EXPENSES USING TELEGRAM
+====================================================
+
+When users select /expenses, display recent transactions.
+
+Example:
+
+📋 Recent Expenses
+
+1. Pizza — ₹250
+2. Petrol — ₹500
+3. Shopping — ₹1,200
+4. Coffee — ₹100
+5. Recharge — ₹299
+
+[1] [2] [3] [4] [5]
+
+[Previous] [Next] [Menu]
+
+When a transaction is selected, display:
+
+💸 Expense Details
+
+Name: Pizza
+Amount: ₹250
+Category: Food
+Payment: UPI
+Date: 26 December 2026
+
+[✏️ Edit] [🗑 Delete] [⬅ Back]
+
+EDIT OPTIONS:
+
+- Change Amount
+- Change Name
+- Change Category
+- Change Payment Method
+- Change Date
+- Change Notes
+
+Require final confirmation before updating or deleting.
+
+After every modification, automatically recalculate
+all affected budget values.
+
+Ensure users can only modify their own transactions.
+
+====================================================
+15. MONTHLY AND CATEGORY BUDGET MANAGEMENT
+====================================================
+
+Support overall and category-wise budgets.
+
+Example:
+
+Monthly Budget: ₹20,000
+
+Food: ₹5,000
+Transport: ₹3,000
+Shopping: ₹3,000
+Entertainment: ₹2,000
+Subscriptions: ₹2,000
+Education: ₹3,000
+Others: ₹2,000
+
+Display for each category:
+
+- Budget Amount
+- Amount Spent
+- Remaining Amount
+- Percentage Used
+- Progress Bar
+- Financial Status
+
+Allow users to perform these operations through Telegram:
+
+- Create Budget
+- Update Budget
+- View Budget
+- Set Category Limit
+- Remove Category Limit
+- Set Daily Spending Limit
+- Configure Warning Thresholds
+
+Example:
+
+USER:
+/setbudget 15000
+
+BOT:
+
+Your current monthly budget is ₹10,000.
+
+New monthly budget: ₹15,000
+
+Would you like to update it?
+
+[Confirm] [Cancel]
+
+====================================================
+16. AUTOMATIC OVERSPENDING WARNINGS
+====================================================
+
+Create customizable budget warning thresholds.
+
+Default thresholds:
+
+50% — Information
+70% — Caution
+80% — Warning
+90% — High Risk
+100% — Budget Reached
+Above 100% — Overspending
+
+Allow users to configure custom percentages.
+
+Trigger automatic Telegram alerts when thresholds
+are crossed.
+
+Example:
+
+⚠️ Monthly Budget Warning
+
+Hello Shyam!
+
+You have used 80% of your monthly budget.
+
+💰 Budget: ₹20,000
+💸 Spent: ₹16,000
+💵 Remaining: ₹4,000
+🔄 Upcoming Payments: ₹2,000
+
+🟢 Actually Safe to Spend: ₹2,000
+
+Please review your spending before making
+additional purchases.
+
+[View Expenses] [Check Budget]
+
+Apply this system to individual category budgets.
+
+Prevent duplicate notifications.
+
+If one expense crosses multiple thresholds,
+send one combined alert with the highest severity.
+
+====================================================
+17. SAFE TO SPEND CALCULATION
+====================================================
+
+Calculate the amount users can spend after
+reserving upcoming payments.
+
+Formula:
+
+Remaining Budget =
+Monthly Budget - Actual Recorded Expenses
+
+Safe to Spend =
+Remaining Budget
+- Upcoming Unpaid Subscription Payments
+- Other Reserved Unpaid Recurring Bills
+
+Safe Daily Limit =
+Maximum(0, Safe to Spend / Remaining Days)
+
+Include the current day in the remaining day count.
+
+Example:
+
+Monthly Budget: ₹20,000
+Recorded Expenses: ₹12,000
+Upcoming Subscriptions: ₹2,000
+Remaining Days: 15
+
+Remaining Budget: ₹8,000
+Safe to Spend: ₹6,000
+Safe Daily Limit: ₹400
+
+Automatically update these calculations whenever:
+
+- An expense is added.
+- An expense is edited.
+- An expense is deleted.
+- A subscription is added.
+- A subscription is renewed.
+- A subscription is paused.
+- A budget changes.
+- A recurring bill changes.
+
+Display the same values on the website and Telegram.
+
+Clearly explain that Safe to Spend is a calculated
+budget estimate based on recorded information,
+not the user's actual bank balance.
+
+====================================================
+18. CAN I AFFORD IT?
+====================================================
+
+Create a rule-based purchase affordability checker.
+
+Available on both the website and Telegram.
+
+Example:
+
+USER:
+/canibuy 2500 headphones
+
+BOT:
+
+🛒 Purchase Affordability Check
+
+Item: Headphones
+Price: ₹2,500
+
+💰 Remaining Budget: ₹4,000
+🔄 Reserved Subscriptions: ₹2,000
+🟢 Safe Available Amount: ₹2,000
+
+🚨 Purchase Not Recommended
+
+This purchase may leave you ₹500 short
+for your upcoming payments.
+
+Recommended maximum amount: ₹2,000
+
+[Add as Expense] [Save for Later] [Cancel]
+
+RESULT CONDITIONS:
+
+GREEN:
+Purchase fits within available budget and category limits.
+
+YELLOW:
+Purchase leaves limited spending capacity.
+
+RED:
+Purchase exceeds safe available spending,
+category limits or reserved commitments.
+
+Do not create an expense during the affordability
+check unless the user confirms the purchase.
+
+====================================================
+19. RULE-BASED OVERSPENDING PREDICTION
+====================================================
+
+Implement mathematical spending predictions.
+
+Do not use AI or machine learning.
+
+Calculate:
+
+Average Daily Variable Spending =
+Recorded Variable Expenses / Elapsed Days
+
+Projected Month-End Spending =
+Actual Expenses
++ Average Daily Variable Spending × Future Days
++ Upcoming Unpaid Fixed Payments
++ Upcoming Unpaid Subscriptions
+
+Exclude fixed payments from the variable spending average.
+
+Example:
+
+Monthly Budget: ₹20,000
+Variable Spending: ₹8,000
+Elapsed Days: 10
+Remaining Future Days: 20
+Upcoming Subscriptions: ₹2,000
+
+Average Daily Spending: ₹800
+
+Projected Spending:
+
+₹8,000 + (₹800 × 20) + ₹2,000
+
+Projected Spending: ₹26,000
+
+Predicted Overspending: ₹6,000
+
+Send an automatic Telegram warning:
+
+🚨 Overspending Predicted!
+
+Monthly Budget: ₹20,000
+Expected Spending: ₹26,000
+Expected Overspending: ₹6,000
+
+Reduce your spending to approximately ₹500
+per day over the next 20 days to stay within budget.
+
+[View Analytics] [View Budget]
+
+Label forecasts as estimates.
+
+Avoid unreliable predictions when insufficient
+transaction history is available.
+
+====================================================
+20. SUBSCRIPTION AND EXPENSE INTEGRATION
+====================================================
+
+Connect the existing subscription module with expenses.
+
+Whenever a subscription payment is confirmed:
+
+- Create an expense automatically.
+- Assign the Subscriptions category.
+- Store the subscription ID.
+- Store a unique renewal occurrence ID.
+- Update actual expenses.
+- Update remaining budget.
+- Remove the paid amount from reserved commitments.
+- Recalculate safe spending.
+- Check budget thresholds.
+- Generate the next renewal reminders.
+
+Never create duplicate expenses.
+
+Never count estimated monthly subscription burn
+as an actual paid expense.
+
+For annual subscriptions, reserve the full payment
+when the renewal falls within the budget period.
+
+When a user marks a subscription as renewed
+through Telegram, perform the same operations.
+
+Do not automatically mark payments as completed
+without confirmation.
+
+====================================================
+21. AUTOMATIC TELEGRAM FINANCIAL REPORTS
+====================================================
+
+Allow users to schedule free Telegram reports.
+
+DAILY REPORT:
+
+Default Time: 9:00 PM
+
+Include:
+
+- Today's Expenses
+- Category Breakdown
+- Daily Allowance
+- Remaining Monthly Budget
+- Upcoming Payments
+- Safe Spending Limit
+
+WEEKLY REPORT:
+
+Default: Sunday at 8:00 PM
+
+Include:
+
+- Weekly Expenses
+- Previous Week Comparison
+- Highest Spending Category
+- Largest Expense
+- Upcoming Renewals
+- Spending Trend
+
+MONTHLY REPORT:
+
+Default: Last day of budget period at 9:00 PM
+
+Include:
+
+- Monthly Budget
+- Total Expenses
+- Subscription Payments
+- Category Breakdown
+- Remaining Budget
+- Estimated Savings
+- Overspending Amount
+- Previous Month Comparison
+
+Allow users to:
+
+- Enable or disable each report.
+- Select custom report times.
+- Change weekly report day.
+- Change time zone.
+- Request reports immediately.
+
+Use server-side scheduling.
+
+Reports must work when the website is closed.
+
+====================================================
+22. LARGE EXPENSE WARNING
+====================================================
+
+Allow users to configure a large expense threshold.
+
+Example:
+
+Large Expense Threshold: ₹2,000
+
+When a user enters an expense above the threshold,
+display a warning before confirmation.
+
+Example:
+
+⚠️ Large Expense Detected
+
+Item: Shoes
+Amount: ₹3,500
+
+This expense represents 17.5% of your monthly budget.
+
+Remaining Budget After Purchase: ₹2,500
+
+[Confirm Expense] [Edit] [Cancel]
+
+Support configuration through:
+
+/largeexpense 2000
+
+====================================================
+23. ANALYTICS AND REPORT DOWNLOADS
+====================================================
+
+Create a complete financial analytics page.
+
+Include:
+
+- Daily Spending Graph
+- Weekly Spending Comparison
+- Monthly Spending Comparison
+- Category-wise Pie Chart
+- Budget vs Actual Expenses
+- Subscription vs Other Expenses
+- Payment Method Breakdown
+- Largest Expenses
+- Average Daily Spending
+- Projected Month-End Expenses
+- Spending Heatmap
+- Savings Trend
+
+Allow users to download CSV reports for:
+
+- Today
+- This Week
+- This Month
+- This Year
+- Custom Date Range
+
+Allow users to request CSV files through Telegram.
+
+/export
+
+BOT:
+
+Select your report period.
+
+[Today] [This Week]
+[This Month] [This Year]
+[Custom Range]
+
+Generate the CSV dynamically and send it directly
+as a Telegram document.
+
+Escape spreadsheet formula characters in exported
+user-entered text.
+
+Do not require paid reporting libraries.
+
+====================================================
+24. TELEGRAM NOTIFICATION SETTINGS
+====================================================
+
+Create a Telegram settings page and matching bot menu.
+
+Users can enable or disable:
+
+- Subscription Renewal Reminders
+- Custom Renewal Reminders
+- Monthly Budget Alerts
+- Category Budget Alerts
+- Daily Spending Alerts
+- Large Expense Alerts
+- Overspending Predictions
+- Upcoming Payment Shortfall Alerts
+- Daily Reports
+- Weekly Reports
+- Monthly Reports
+
+Allow users to configure:
+
+- Warning Percentages
+- Large Expense Amount
+- Reminder Dates
+- Notification Times
+- Quiet Hours
+- Time Zone
+
+Display notification history with:
+
+- Notification Type
+- Message
+- Scheduled Time
+- Sent Time
+- Delivery Status
+- Failure Reason
+
+Provide a working Send Test Notification button.
+
+====================================================
+25. DATABASE STRUCTURE
+====================================================
+
+Extend the existing database with these additional
+tables or collections.
+
+EXPENSES:
+
+- expenseId
+- userId
+- title
+- amountInPaise
+- categoryId
+- paymentMethod
+- merchantName
+- expenseDate
+- notes
+- source
+- subscriptionId
+- renewalOccurrenceId
+- recurringExpenseId
+- createdAt
+- updatedAt
+
+BUDGETS:
+
+- budgetId
+- userId
+- monthlyBudget
+- monthlyIncome
+- savingsGoal
+- periodStart
+- periodEnd
+- warningThresholds
+- createdAt
+- updatedAt
+
+CATEGORIES:
+
+- categoryId
+- userId
+- categoryName
+- icon
+- color
+- isCustom
+
+CATEGORY_BUDGETS:
+
+- categoryBudgetId
+- userId
+- budgetId
+- categoryId
+- amount
+- alertThresholds
+
+RECURRING_EXPENSES:
+
+- recurringExpenseId
+- userId
+- title
+- amount
+- frequency
+- nextDueDate
+- categoryId
+- status
+
+TELEGRAM_SESSIONS:
+
+- sessionId
+- userId
+- telegramChatId
+- currentAction
+- currentStep
+- temporaryData
+- expiresAt
+- updatedAt
+
+TELEGRAM_PROCESSED_UPDATES:
+
+- updateId
+- processedAt
+- processingStatus
+
+NOTIFICATION_PREFERENCES:
+
+- userId
+- monthlyBudgetAlerts
+- categoryAlerts
+- dailyAlerts
+- largeExpenseAlerts
+- predictiveAlerts
+- shortfallAlerts
+- dailyReportEnabled
+- weeklyReportEnabled
+- monthlyReportEnabled
+- preferredTime
+- quietHours
+- timezone
+
+ALERT_HISTORY:
+
+- alertId
+- userId
+- alertType
+- budgetPeriod
+- categoryId
+- threshold
+- uniqueAlertKey
+- message
+- deliveryStatus
+- sentAt
+
+Use integer minor currency units for financial values.
+
+====================================================
+26. SECURITY AND RELIABILITY
+====================================================
+
+- Keep Telegram Bot Token on the backend.
+- Never expose credentials in frontend code.
+- Verify Telegram webhook requests.
+- Allow financial operations only in linked private chats.
+- Verify Telegram user identity.
+- Verify ownership of every transaction.
+- Prevent duplicate Telegram update processing.
+- Prevent duplicate expense creation.
+- Require confirmation for destructive actions.
+- Validate all amounts and dates.
+- Protect database access.
+- Expire unfinished Telegram sessions.
+- Handle temporary Telegram delivery failures.
+- Implement controlled retries.
+- Prevent unauthorized access to financial reports.
+- Never request banking passwords, OTPs or UPI PINs.
+- Never claim automatic bank transaction monitoring
+  without an authorized banking integration.
+
+====================================================
+27. HACKATHON DEMONSTRATION MODE
+====================================================
+
+Create a dedicated Demo Mode.
+
+Features:
+
+- Load Sample Expenses
+- Load Sample Subscriptions
+- Set Demo Budget
+- Simulate Overspending
+- Simulate Upcoming Payment Shortfall
+- Test Telegram Expense Entry
+- Send Test Budget Alert
+- Schedule Test Report After One Minute
+- Reset Demo Data
+
+LIVE DEMONSTRATION:
+
+Step 1:
+Set monthly budget to ₹10,000.
+
+Step 2:
+Add existing expenses worth ₹7,500.
+
+Step 3:
+Add upcoming subscription payments worth ₹2,000.
+
+Dashboard displays:
+
+Budget: ₹10,000
+Spent: ₹7,500
+Remaining: ₹2,500
+Reserved: ₹2,000
+Safe to Spend: ₹500
+
+Step 4:
+Open Telegram and send:
+
+/canibuy 1000 shoes
+
+The bot should warn that this purchase may
+cause a ₹500 shortfall.
+
+Step 5:
+Send:
+
+/add 600 food dinner
+
+Step 6:
+Confirm the transaction.
+
+Step 7:
+Automatically update the website dashboard.
+
+Step 8:
+Automatically send Telegram warnings.
+
+Monthly Budget Used: 81%
+Remaining Budget: ₹1,900
+Upcoming Payments: ₹2,000
+Expected Shortfall: ₹100
+
+Step 9:
+Send /monthly and display the complete updated report.
+
+Step 10:
+Download the expense CSV directly through Telegram.
+
+Demo data must remain separate from real user data.
+
+Never simulate successful Telegram delivery
+when the actual message has failed.
+
+====================================================
+28. FINAL IMPLEMENTATION INSTRUCTIONS
+====================================================
+
+Inspect the existing project before modifying it.
+
+Implement all features incrementally.
+
+PRIORITY 1:
+
+- Expense CRUD
+- Monthly Budget
+- Category Budgets
+- Website and Telegram Synchronization
+- Add Expenses through Telegram
+- View Financial Information through Telegram
+- Automatic Budget Warnings
+
+PRIORITY 2:
+
+- Edit and Delete Expenses through Telegram
+- Interactive Telegram Menu
+- Safe Spending Calculations
+- Can I Afford It
+- Rule-Based Spending Predictions
+- Subscription Payment Integration
+
+PRIORITY 3:
+
+- Daily, Weekly and Monthly Reports
+- CSV Export through Telegram
+- Financial Analytics
+- Recurring Expenses
+- Custom Alert Preferences
+- Hackathon Demo Mode
+
+FINAL MANDATORY CONDITIONS:
+
+1. No AI features.
+2. No AI API keys.
+3. No paid APIs.
+4. No mandatory billing activation.
+5. No mandatory credit card.
+6. No separate Telegram bot.
+7. No duplicate databases for Telegram and website.
+8. No removal of existing subscription features.
+9. No fake notifications or fake success messages.
+10. No non-functional buttons.
+11. All expense features must be accessible through Telegram.
+12. All financial calculations must use deterministic logic.
+13. Background automation must work when the website is closed.
+14. Provide zero-cost deployment instructions and quota limitations.
+15. Test every implemented feature.
+
+Deliver complete working source code, database configuration,
+Telegram webhook configuration, scheduled background jobs,
+environment variable examples and deployment documentation.
+
+Do not simply explain the implementation.
+
+Start implementing the complete updated application now.

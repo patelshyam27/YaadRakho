@@ -1,0 +1,6 @@
+{
+  "name": "YaadRakho",
+  "description": "Track daily expenses, monthly budgets, safe-to-spend balance, and recurring subscriptions with live Telegram alerts and Google Calendar sync in YaadRakho.",
+  "requestFramePermissions": [],
+  "majorCapabilities": ["MAJOR_CAPABILITY_SERVER_SIDE_GEMINI_API"]
+}

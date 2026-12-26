@@ -1,0 +1,147 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <title>YaadRakho – Expense &amp; Subscription Tracker + Telegram Bot</title>
+    <meta
+      name="description"
+      content="Track daily expenses, monthly budgets, safe-to-spend balance, and recurring subscriptions with live Telegram alerts and Google Calendar sync in YaadRakho."
+    />
+    <meta
+      name="keywords"
+      content="expense tracker, subscription tracker, budget planner, safe to spend, renewal alerts, telegram bot finance, recurring bills tracker, personal finance India, INR expense tracker, student budget app, google calendar renewal reminders"
+    />
+    <meta name="robots" content="index, follow" />
+    <meta name="author" content="YaadRakho" />
+    <meta name="application-name" content="YaadRakho" />
+    <meta name="theme-color" content="#2563EB" id="dynamic-theme-color" />
+    <meta name="mobile-web-app-capable" content="yes" />
+    <meta name="apple-mobile-web-app-capable" content="yes" />
+    <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent" />
+    <meta name="apple-mobile-web-app-title" content="YaadRakho" />
+    <link rel="apple-touch-icon" href="/apple-touch-icon.png" />
+
+    <!-- OpenGraph Social Cards -->
+    <meta property="og:type" content="website" />
+    <meta property="og:site_name" content="YaadRakho" />
+    <meta property="og:locale" content="en_IN" />
+    <meta property="og:title" content="YaadRakho – Expense &amp; Subscription Tracker + Telegram Bot" />
+    <meta
+      property="og:description"
+      content="Track daily expenses, monthly budgets, safe-to-spend balance, and recurring subscriptions with live Telegram alerts and Google Calendar sync in YaadRakho."
+    />
+
+    <!-- Twitter / X Cards -->
+    <meta name="twitter:card" content="summary_large_image" />
+    <meta name="twitter:title" content="YaadRakho – Expense &amp; Subscription Tracker + Telegram Bot" />
+    <meta
+      name="twitter:description"
+      content="Track daily expenses, monthly budgets, safe-to-spend balance, and recurring subscriptions with live Telegram alerts and Google Calendar sync in YaadRakho."
+    />
+
+    <!-- Dynamic Canonical & OG URL -->
+    <script>
+      (function () {
+        var canonicalUrl = window.location.origin + window.location.pathname;
+        var link = document.createElement('link');
+        link.rel = 'canonical';
+        link.href = canonicalUrl;
+        document.head.appendChild(link);
+        var ogUrl = document.createElement('meta');
+        ogUrl.setAttribute('property', 'og:url');
+        ogUrl.content = canonicalUrl;
+        document.head.appendChild(ogUrl);
+      })();
+    </script>
+
+    <!-- Schema.org Structured Data: WebApplication -->
+    <script type="application/ld+json">
+      {
+        "@context": "https://schema.org",
+        "@type": "WebApplication",
+        "name": "YaadRakho",
+        "applicationCategory": "FinanceApplication",
+        "operatingSystem": "All",
+        "inLanguage": "en-IN",
+        "description": "Track daily expenses, monthly budgets, safe-to-spend balance, and recurring subscriptions with live Telegram alerts and Google Calendar sync in YaadRakho.",
+        "featureList": [
+          "Daily, weekly, monthly, and yearly expense tracking in INR",
+          "Monthly and category budgets with proactive overspending alerts",
+          "Safe-to-Spend balance accounting for upcoming subscriptions and recurring bills",
+          "Rule-based Can I Afford It purchase checker",
+          "Subscription renewal tracker with Google Calendar sync",
+          "Two-way interactive Telegram bot with separate Expense and Subscription menus",
+          "Formula-safe CSV export from web and Telegram"
+        ],
+        "offers": {
+          "@type": "Offer",
+          "price": "0",
+          "priceCurrency": "INR"
+        }
+      }
+    </script>
+
+    <!-- Schema.org Structured Data: FAQPage -->
+    <script type="application/ld+json">
+      {
+        "@context": "https://schema.org",
+        "@type": "FAQPage",
+        "mainEntity": [
+          {
+            "@type": "Question",
+            "name": "How is Safe to Spend calculated in YaadRakho?",
+            "acceptedAnswer": {
+              "@type": "Answer",
+              "text": "YaadRakho subtracts your recorded expenses and all unpaid upcoming subscriptions and recurring bills inside the current budget period from your monthly budget, then divides by the remaining days to compute your Safe Daily Limit."
+            }
+          },
+          {
+            "@type": "Question",
+            "name": "Does YaadRakho use AI or paid notification services?",
+            "acceptedAnswer": {
+              "@type": "Answer",
+              "text": "No. Every calculation, month-end spending forecast, affordability check, quick-text Telegram entry, and overspending alert runs deterministically on your own PostgreSQL data with the official free Telegram Bot API."
+            }
+          },
+          {
+            "@type": "Question",
+            "name": "How do I connect my Telegram account?",
+            "acceptedAnswer": {
+              "@type": "Answer",
+              "text": "Sign in to YaadRakho, open Telegram Alerts, and click Connect Telegram to generate a single-use deep link. Tap Start inside Telegram to pair your account and choose between Expense Tracker and Subscription Tracker."
+            }
+          },
+          {
+            "@type": "Question",
+            "name": "Does YaadRakho send real automated reminders?",
+            "acceptedAnswer": {
+              "@type": "Answer",
+              "text": "Yes. A server-side scheduler checks pending subscription reminders and scheduled daily, weekly, and monthly expense reports every 15 seconds against PostgreSQL and delivers them via the official Telegram Bot API."
+            }
+          },
+          {
+            "@type": "Question",
+            "name": "Can I log expenses and manage subscriptions without opening the website?",
+            "acceptedAnswer": {
+              "@type": "Answer",
+              "text": "Yes. Send quick messages like 250 pizza to log an expense, run /canibuy 1500 headphones to check affordability, or open the clean two-level /menu to manage both Expense Tracker and Subscription Tracker right in Telegram."
+            }
+          }
+        ]
+      }
+    </script>
+
+    <link rel="icon" type="image/svg+xml" href="/icon.svg" />
+    <link rel="preconnect" href="https://fonts.googleapis.com" />
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+    <link
+      href="https://fonts.googleapis.com/css2?family=JetBrains+Mono:wght@400;500;600;700&family=Plus+Jakarta+Sans:wght@400;500;600;700;800&display=swap"
+      rel="stylesheet"
+    />
+  </head>
+  <body class="bg-[#F6F8FB] text-slate-900 dark:bg-[#0B1120] dark:text-slate-100 antialiased">
+    <div id="root"></div>
+    <script type="module" src="/src/main.tsx"></script>
+  </body>
+</html>
