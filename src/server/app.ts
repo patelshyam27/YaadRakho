@@ -30,7 +30,9 @@ import {
   setupTelegramWebhook,
   switchToPollingMode,
   syncRemindersForSubscription,
+  syncTelegramRuntimeState,
   syncTelegramUpdatesNow,
+  ensureVercelWebhook,
   verifyWebhookSecret,
 } from '../server/telegram.ts';
 import {
@@ -112,6 +114,23 @@ function escapeCsvCell(val: string | number | boolean | null | undefined): strin
   // Neutralize spreadsheet formula injection
   const safe = /^[=+\-@\t\r]/.test(s) ? `'${s}` : s;
   return `"${safe.replace(/"/g, '""')}"`;
+}
+
+function resolveRequestBaseUrl(req: AuthRequest): string | undefined {
+  const configured = process.env['APP_BASE_URL']?.trim() || process.env['APP_URL']?.trim();
+  if (configured && configured.startsWith('https://')) {
+    return configured.replace(/\/$/, '');
+  }
+  const forwardedHost = req.get('x-forwarded-host')?.split(',')[0]?.trim();
+  const host = forwardedHost || req.get('host')?.trim();
+  if (!host || /^(localhost|127\.0\.0\.1)(:|$)/i.test(host)) {
+    return undefined;
+  }
+  const proto = req.get('x-forwarded-proto')?.split(',')[0]?.trim() || req.protocol;
+  if (proto === 'https' || Boolean(process.env['VERCEL'])) {
+    return `https://${host}`;
+  }
+  return undefined;
 }
 
 async function resolveDbUser(req: AuthRequest) {
@@ -210,6 +229,36 @@ app.get('/api/health', async (req, res) => {
 
   let dbConnected = false;
   let dbError: string | undefined;
+  let dbHint: Record<string, string | boolean> | undefined;
+
+  const rawDbUrl = process.env['DATABASE_URL']?.trim().replace(/^["']|["']$/g, '').trim();
+  if (rawDbUrl) {
+    try {
+      const parsedUrl = new URL(rawDbUrl);
+      const rawPw = parsedUrl.password || '';
+      let decodedPw = rawPw;
+      try {
+        decodedPw = decodeURIComponent(rawPw);
+      } catch {
+        // keep rawPw if malformed percent-encoding
+      }
+      dbHint = {
+        mode: 'DATABASE_URL',
+        host: parsedUrl.hostname,
+        port: parsedUrl.port || '5432',
+        user: parsedUrl.username,
+        hasPassword: decodedPw.length > 0,
+        hasBracketsAroundPassword: decodedPw.startsWith('[') && decodedPw.endsWith(']'),
+        passwordIsPlaceholder: /YOUR[-_].*PASSWORD/i.test(decodedPw),
+      };
+    } catch {
+      dbHint = {
+        mode: 'DATABASE_URL',
+        urlParseValid: false,
+      };
+    }
+  }
+
   if (dbConfigured) {
     try {
       await pool.query('SELECT 1');
@@ -229,6 +278,7 @@ app.get('/api/health', async (req, res) => {
     dbConfigured,
     dbConnected,
     ...(dbError ? { dbError } : {}),
+    ...(!dbConnected && dbHint ? { dbHint } : {}),
     telegramConfigured,
   });
 });
@@ -825,6 +875,7 @@ app.get('/api/telegram/status', requireAuth, async (req: AuthRequest, res) => {
     if (cfg.isConfigured && !cfg.username) {
       await fetchBotInfo(false);
     }
+    await syncTelegramRuntimeState();
     const refreshedCfg = getTelegramEnvConfig();
     const runtime = getTelegramRuntimeState();
 
@@ -862,7 +913,8 @@ app.post('/api/telegram/setup-webhook', requireAuth, async (req: AuthRequest, re
       baseUrl: z.string().trim().max(300).optional(),
     });
     const parsed = bodySchema.safeParse(req.body ?? {});
-    const targetUrl = parsed.success ? parsed.data.baseUrl : undefined;
+    const targetUrl =
+      (parsed.success && parsed.data.baseUrl) || resolveRequestBaseUrl(req) || undefined;
     const result = await setupTelegramWebhook(targetUrl);
     if (!result.ok) {
       res.status(400).json({ error: result.error || 'Could not register Telegram webhook.' });
@@ -909,6 +961,11 @@ app.post('/api/telegram/poll-now', requireAuth, async (_req: AuthRequest, res) =
 app.post('/api/telegram/connect-token', requireAuth, async (req: AuthRequest, res) => {
   try {
     const dbUser = await resolveDbUser(req);
+    if (process.env['VERCEL']) {
+      await ensureVercelWebhook(resolveRequestBaseUrl(req)).catch((err) => {
+        console.warn('Auto-webhook setup warning:', err);
+      });
+    }
     const result = await createTelegramLinkToken(dbUser.id);
     res.json(result);
   } catch (err) {

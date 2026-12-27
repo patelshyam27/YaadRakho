@@ -4506,7 +4506,6 @@ function guessCategoryFromName(name) {
   if (/amazon prime|flipkart|swiggy|zomato|blinkit|myntra/.test(n)) return "Shopping";
   return "Other";
 }
-var RUNTIME_WEBHOOK_SECRET = crypto.randomBytes(24).toString("hex");
 var cachedBotInfo = null;
 var lastPollingError = null;
 var lastPollingAt = null;
@@ -4521,7 +4520,7 @@ function getTelegramEnvConfig() {
   const token = process.env["TELEGRAM_BOT_TOKEN"]?.trim() || "";
   const username = process.env["TELEGRAM_BOT_USERNAME"]?.trim().replace(/^@/, "") || cachedBotInfo?.username || "";
   const configuredSecret = process.env["TELEGRAM_WEBHOOK_SECRET"]?.trim() || "";
-  const webhookSecret = configuredSecret || RUNTIME_WEBHOOK_SECRET;
+  const webhookSecret = configuredSecret || (token ? crypto.createHash("sha256").update(`${token}:yaadrakho-webhook-v1`).digest("hex").slice(0, 48) : "");
   const appBaseUrl = process.env["APP_BASE_URL"]?.trim() || process.env["APP_URL"]?.trim() || "";
   return {
     token,
@@ -4676,11 +4675,10 @@ async function answerCallbackQuery(callbackQueryId, text2) {
   });
 }
 function verifyWebhookSecret(providedSecret) {
-  const { webhookSecret, hasExplicitWebhookSecret } = getTelegramEnvConfig();
-  if (!hasExplicitWebhookSecret && !webhookSecret) {
+  const { webhookSecret } = getTelegramEnvConfig();
+  if (!webhookSecret || !providedSecret) {
     return false;
   }
-  if (!providedSecret) return false;
   const a = Buffer.from(webhookSecret, "utf8");
   const b = Buffer.from(providedSecret, "utf8");
   if (a.length !== b.length) return false;
@@ -6743,6 +6741,35 @@ async function setupTelegramWebhook(targetBaseUrl) {
   lastPollingError = null;
   return { ok: true, webhookUrl, botUsername: info.username || cfg.username };
 }
+async function ensureVercelWebhook(targetBaseUrl) {
+  const cfg = getTelegramEnvConfig();
+  if (!cfg.token) return;
+  const base = (targetBaseUrl || cfg.appBaseUrl).replace(/\/$/, "");
+  if (!base.startsWith("https://")) return;
+  const expectedUrl = `${base}/api/telegram/webhook`;
+  const whInfo = await telegramApiCall("getWebhookInfo");
+  if (whInfo.ok && whInfo.result?.url === expectedUrl) {
+    currentMode = "webhook";
+    pollingActive = false;
+    return;
+  }
+  await setupTelegramWebhook(base);
+}
+async function syncTelegramRuntimeState() {
+  const cfg = getTelegramEnvConfig();
+  if (!cfg.token) {
+    currentMode = "unconfigured";
+    return;
+  }
+  if (currentMode !== "unconfigured") return;
+  const whInfo = await telegramApiCall("getWebhookInfo");
+  if (whInfo.ok && whInfo.result?.url) {
+    currentMode = "webhook";
+    commandsRegistered = true;
+  } else {
+    currentMode = "polling";
+  }
+}
 var isSyncingUpdates = false;
 async function syncTelegramUpdatesNow() {
   if (isSyncingUpdates) {
@@ -8080,6 +8107,22 @@ function escapeCsvCell3(val) {
   const safe = /^[=+\-@\t\r]/.test(s) ? `'${s}` : s;
   return `"${safe.replace(/"/g, '""')}"`;
 }
+function resolveRequestBaseUrl(req) {
+  const configured = process.env["APP_BASE_URL"]?.trim() || process.env["APP_URL"]?.trim();
+  if (configured && configured.startsWith("https://")) {
+    return configured.replace(/\/$/, "");
+  }
+  const forwardedHost = req.get("x-forwarded-host")?.split(",")[0]?.trim();
+  const host = forwardedHost || req.get("host")?.trim();
+  if (!host || /^(localhost|127\.0\.0\.1)(:|$)/i.test(host)) {
+    return void 0;
+  }
+  const proto = req.get("x-forwarded-proto")?.split(",")[0]?.trim() || req.protocol;
+  if (proto === "https" || Boolean(process.env["VERCEL"])) {
+    return `https://${host}`;
+  }
+  return void 0;
+}
 async function resolveDbUser(req) {
   const decoded = req.user;
   return getOrCreateUser({
@@ -8151,6 +8194,33 @@ app.get("/api/health", async (req, res) => {
   }
   let dbConnected = false;
   let dbError;
+  let dbHint;
+  const rawDbUrl = process.env["DATABASE_URL"]?.trim().replace(/^["']|["']$/g, "").trim();
+  if (rawDbUrl) {
+    try {
+      const parsedUrl = new URL(rawDbUrl);
+      const rawPw = parsedUrl.password || "";
+      let decodedPw = rawPw;
+      try {
+        decodedPw = decodeURIComponent(rawPw);
+      } catch {
+      }
+      dbHint = {
+        mode: "DATABASE_URL",
+        host: parsedUrl.hostname,
+        port: parsedUrl.port || "5432",
+        user: parsedUrl.username,
+        hasPassword: decodedPw.length > 0,
+        hasBracketsAroundPassword: decodedPw.startsWith("[") && decodedPw.endsWith("]"),
+        passwordIsPlaceholder: /YOUR[-_].*PASSWORD/i.test(decodedPw)
+      };
+    } catch {
+      dbHint = {
+        mode: "DATABASE_URL",
+        urlParseValid: false
+      };
+    }
+  }
   if (dbConfigured) {
     try {
       await pool.query("SELECT 1");
@@ -8168,6 +8238,7 @@ app.get("/api/health", async (req, res) => {
     dbConfigured,
     dbConnected,
     ...dbError ? { dbError } : {},
+    ...!dbConnected && dbHint ? { dbHint } : {},
     telegramConfigured
   });
 });
@@ -8631,6 +8702,7 @@ app.get("/api/telegram/status", requireAuth, async (req, res) => {
     if (cfg.isConfigured && !cfg.username) {
       await fetchBotInfo(false);
     }
+    await syncTelegramRuntimeState();
     const refreshedCfg = getTelegramEnvConfig();
     const runtime = getTelegramRuntimeState();
     const [conn] = await db.select().from(telegramConnections).where(and5(eq6(telegramConnections.userId, dbUser.id), eq6(telegramConnections.connectionStatus, "connected"))).limit(1);
@@ -8661,7 +8733,7 @@ app.post("/api/telegram/setup-webhook", requireAuth, async (req, res) => {
       baseUrl: z2.string().trim().max(300).optional()
     });
     const parsed = bodySchema.safeParse(req.body ?? {});
-    const targetUrl = parsed.success ? parsed.data.baseUrl : void 0;
+    const targetUrl = parsed.success && parsed.data.baseUrl || resolveRequestBaseUrl(req) || void 0;
     const result = await setupTelegramWebhook(targetUrl);
     if (!result.ok) {
       res.status(400).json({ error: result.error || "Could not register Telegram webhook." });
@@ -8705,6 +8777,11 @@ app.post("/api/telegram/poll-now", requireAuth, async (_req, res) => {
 app.post("/api/telegram/connect-token", requireAuth, async (req, res) => {
   try {
     const dbUser = await resolveDbUser(req);
+    if (process.env["VERCEL"]) {
+      await ensureVercelWebhook(resolveRequestBaseUrl(req)).catch((err) => {
+        console.warn("Auto-webhook setup warning:", err);
+      });
+    }
     const result = await createTelegramLinkToken(dbUser.id);
     res.json(result);
   } catch (err) {

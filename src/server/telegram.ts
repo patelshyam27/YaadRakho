@@ -166,9 +166,6 @@ function guessCategoryFromName(name: string): string {
   return 'Other';
 }
 
-// Runtime fallback secret for webhook verification when TELEGRAM_WEBHOOK_SECRET isn't provided
-const RUNTIME_WEBHOOK_SECRET = crypto.randomBytes(24).toString('hex');
-
 // In-memory bot info cache (safe metadata only — never stores tokens)
 let cachedBotInfo: { username: string; firstName: string; fetchedAt: number } | null = null;
 let lastPollingError: string | null = null;
@@ -190,7 +187,12 @@ export function getTelegramEnvConfig() {
     cachedBotInfo?.username ||
     '';
   const configuredSecret = process.env['TELEGRAM_WEBHOOK_SECRET']?.trim() || '';
-  const webhookSecret = configuredSecret || RUNTIME_WEBHOOK_SECRET;
+  // Deterministic fallback so all serverless instances verify the exact same secret
+  const webhookSecret =
+    configuredSecret ||
+    (token
+      ? crypto.createHash('sha256').update(`${token}:yaadrakho-webhook-v1`).digest('hex').slice(0, 48)
+      : '');
   const appBaseUrl =
     process.env['APP_BASE_URL']?.trim() ||
     process.env['APP_URL']?.trim() ||
@@ -402,11 +404,10 @@ export async function answerCallbackQuery(callbackQueryId: string, text?: string
 }
 
 export function verifyWebhookSecret(providedSecret: string | undefined): boolean {
-  const { webhookSecret, hasExplicitWebhookSecret } = getTelegramEnvConfig();
-  if (!hasExplicitWebhookSecret && !webhookSecret) {
+  const { webhookSecret } = getTelegramEnvConfig();
+  if (!webhookSecret || !providedSecret) {
     return false;
   }
-  if (!providedSecret) return false;
   const a = Buffer.from(webhookSecret, 'utf8');
   const b = Buffer.from(providedSecret, 'utf8');
   if (a.length !== b.length) return false;
@@ -2959,6 +2960,46 @@ export async function setupTelegramWebhook(targetBaseUrl?: string): Promise<{
   pollingActive = false;
   lastPollingError = null;
   return { ok: true, webhookUrl, botUsername: info.username || cfg.username };
+}
+
+/**
+ * Ensures Telegram webhook is registered to this public HTTPS deployment (used on Vercel
+ * before generating /start deep links so polling dev servers don't intercept tokens).
+ */
+export async function ensureVercelWebhook(targetBaseUrl?: string): Promise<void> {
+  const cfg = getTelegramEnvConfig();
+  if (!cfg.token) return;
+  const base = (targetBaseUrl || cfg.appBaseUrl).replace(/\/$/, '');
+  if (!base.startsWith('https://')) return;
+
+  const expectedUrl = `${base}/api/telegram/webhook`;
+  const whInfo = await telegramApiCall<{ url?: string }>('getWebhookInfo');
+  if (whInfo.ok && whInfo.result?.url === expectedUrl) {
+    currentMode = 'webhook';
+    pollingActive = false;
+    return;
+  }
+
+  await setupTelegramWebhook(base);
+}
+
+/**
+ * Refreshes runtime mode from Telegram getWebhookInfo on cold serverless starts.
+ */
+export async function syncTelegramRuntimeState(): Promise<void> {
+  const cfg = getTelegramEnvConfig();
+  if (!cfg.token) {
+    currentMode = 'unconfigured';
+    return;
+  }
+  if (currentMode !== 'unconfigured') return;
+  const whInfo = await telegramApiCall<{ url?: string }>('getWebhookInfo');
+  if (whInfo.ok && whInfo.result?.url) {
+    currentMode = 'webhook';
+    commandsRegistered = true;
+  } else {
+    currentMode = 'polling';
+  }
 }
 
 /**
