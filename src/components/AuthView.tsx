@@ -33,6 +33,7 @@ import {
   signInWithGoogle,
 } from '../lib/firebase.ts';
 import { YaadRakhoWordmark } from './BrandMark.tsx';
+import { LandingDemoVideo } from './LandingDemoVideo.tsx';
 
 type AuthMode = 'login' | 'register' | 'reset';
 
@@ -236,10 +237,10 @@ export function AuthView({
 
           <nav aria-label="Primary navigation" className="hidden md:flex items-center gap-7">
             {[
+              ['#demo-video', 'Video Demo'],
               ['#expenses', 'Expenses'],
               ['#features', 'Subscriptions'],
-              ['#telegram', 'Telegram Bot'],
-              ['#how-it-works', 'How It Works'],
+              ['#all-features', 'All Features'],
               ['#faq', 'FAQ'],
             ].map(([href, label]) => (
               <a
@@ -296,11 +297,10 @@ export function AuthView({
                       <ArrowRight className="w-4 h-4" />
                     </button>
                     <a
-                      href="#telegram"
+                      href="#demo-video"
                       className="inline-flex items-center gap-2 px-5 py-3.5 rounded-xl border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-900 hover:bg-slate-50 dark:hover:bg-slate-800 text-slate-800 dark:text-slate-200 text-sm font-semibold transition-colors whitespace-nowrap"
                     >
-                      <Send className="w-4 h-4 text-[#229ED9]" />
-                      Try Bot Preview
+                      Watch 2:45 Demo Video
                     </a>
                   </div>
 
@@ -397,6 +397,29 @@ export function AuthView({
               ))}
             </div>
           </div>
+        </section>
+
+        {/* Guided 2:45 Product Demo Video (Landing Page Only) */}
+        <section
+          id="demo-video"
+          aria-labelledby="demo-video-heading"
+          className="w-full max-w-7xl mx-auto px-6 py-16 lg:py-20 border-b border-slate-200/80 dark:border-slate-800/80"
+        >
+          <div className="max-w-2xl mb-8">
+            <p className="text-xs font-semibold uppercase tracking-[0.14em] text-blue-600 dark:text-blue-400">
+              Guided Video Walkthrough · 02:45
+            </p>
+            <h2
+              id="demo-video-heading"
+              className="mt-2 text-3xl sm:text-4xl font-extrabold tracking-tight text-slate-950 dark:text-white text-balance"
+            >
+              See every YaadRakho function in action with voiceover
+            </h2>
+            <p className="mt-2.5 text-sm sm:text-base text-slate-600 dark:text-slate-400 leading-relaxed">
+              Press play for a narrated 2 minute 45 second animated widget walkthrough covering daily expenses, Safe-to-Spend math, ATM receipts, Google Calendar sync, Telegram bot commands, floating bubbles, and exports.
+            </p>
+          </div>
+          <LandingDemoVideo onGetStarted={() => openAuth('register')} />
         </section>
 
         {/* Expense Tracker Section */}
@@ -819,6 +842,100 @@ export function AuthView({
           </div>
         </section>
 
+        {/* Complete Functions Directory */}
+        <section
+          id="all-features"
+          aria-labelledby="all-features-heading"
+          className="w-full max-w-7xl mx-auto px-6 py-20 lg:py-24 border-t border-slate-200/80 dark:border-slate-800/80"
+        >
+          <div className="max-w-2xl">
+            <p className="text-xs font-semibold uppercase tracking-[0.14em] text-blue-600 dark:text-blue-400">
+              Complete Function Directory
+            </p>
+            <h2
+              id="all-features-heading"
+              className="mt-2 text-3xl sm:text-4xl font-extrabold tracking-tight text-slate-950 dark:text-white text-balance"
+            >
+              Every tool included in your YaadRakho workspace
+            </h2>
+            <p className="mt-3 text-sm sm:text-base text-slate-600 dark:text-slate-400 leading-relaxed">
+              All expense, budget, subscription, calendar, interactive animation, and Telegram features run 100% free with zero external AI API costs.
+            </p>
+          </div>
+
+          <div className="mt-12 grid grid-cols-1 md:grid-cols-2 gap-8">
+            {[
+              {
+                num: '01',
+                title: 'Daily Expenses & Safe-to-Spend Budget Engine',
+                items: [
+                  'Quick Tap Presets (Chai, Auto, Lunch, Groceries, Petrol) & Custom Categories',
+                  'Payment method tracking across Cash, UPI, Credit Card, Debit Card & Net Banking',
+                  'Monthly Budget, Optional Income / Pocket Money & Savings Goal planner',
+                  'Safe-to-Spend & Safe Daily Limit subtracting upcoming subscriptions automatically',
+                  'Can I Afford It? pre-purchase checker with Safe, Caution & Over Budget verdicts',
+                  'Duplicate-safe Overspending Warnings (50%–100%), Large Expense Alerts & Quiet Hours',
+                ],
+              },
+              {
+                num: '02',
+                title: 'Subscriptions, Calendar Sync & Smart Assistant',
+                items: [
+                  'Monthly & Yearly INR subscription ledger with quick service presets',
+                  'Active vs Paused burn toggle & one-tap Mark as Renewed payment logging',
+                  'Multi-layer custom reminders (30d, 14d, 7d, 3d, 1d, exact date/time)',
+                  'Monthly Renewal Calendar with one-click Google Calendar OAuth sync & .ics export',
+                  'Subscription Graveyard & What-If Annual Savings Simulator',
+                  'Rule-based Smart Assistant answering natural-language budget & bill questions',
+                ],
+              },
+              {
+                num: '03',
+                title: 'Interactive Financial Experiences',
+                items: [
+                  'ATM Receipt Printer dispensing downloadable PNG & shareable expense receipts',
+                  'Money Paper Airplane animations when recording daily spending',
+                  'Digital Cash-Counting Machine when logging income or checking balances',
+                  'Physics Floating Category Bubbles you can drag, throw, and tap for history',
+                  'Golden Scratch Cards, Tracking Streaks, Badges & Shareable Monthly Money Story',
+                  'Optional Fun Mode rupee coin cursor trail & Hindi Bolta Wallet voice reactions',
+                ],
+              },
+              {
+                num: '04',
+                title: 'Two-Way Telegram Bot, Security & Offline PWA',
+                items: [
+                  '35+ commands including /menu, /canibuy, /dates, /budget, /undo & /export',
+                  'Quick natural-text logging in chat (send "250 pizza" or "₹500 petrol")',
+                  '15-second background scheduler & daily, weekly, monthly scheduled Telegram reports',
+                  'Private per-user isolation via Firebase Auth (Google & Email/Password)',
+                  'PostgreSQL persistence with formula-safe CSV export for Excel & Google Sheets',
+                  'Dark / Light theme toggle, Mobile Quick-Add Hub & installable offline PWA',
+                ],
+              },
+            ].map((group) => (
+              <article
+                key={group.num}
+                className="rounded-2xl bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 p-7 space-y-5"
+              >
+                <div className="flex items-baseline justify-between gap-4 border-b border-slate-100 dark:border-slate-800 pb-4">
+                  <h3 className="text-lg font-bold tracking-tight text-slate-950 dark:text-white">
+                    {group.num}. {group.title}
+                  </h3>
+                </div>
+                <ul className="space-y-2.5 text-sm text-slate-600 dark:text-slate-300">
+                  {group.items.map((item) => (
+                    <li key={item} className="flex items-start gap-2.5 leading-relaxed">
+                      <Check className="w-4 h-4 text-blue-600 dark:text-blue-400 shrink-0 mt-1" />
+                      <span>{item}</span>
+                    </li>
+                  ))}
+                </ul>
+              </article>
+            ))}
+          </div>
+        </section>
+
         {/* Architecture & Hackathon Live Demo Mode */}
         <section className="bg-slate-950 text-white py-16 lg:py-20">
           <div className="w-full max-w-7xl mx-auto px-6">
@@ -957,14 +1074,17 @@ export function AuthView({
 
           <div className="flex items-center gap-5">
             <div className="flex items-center gap-4 text-xs font-medium text-slate-500 dark:text-slate-400">
+              <a href="#demo-video" className="hover:text-slate-900 dark:hover:text-white transition-colors">
+                Video Demo
+              </a>
               <a href="#expenses" className="hover:text-slate-900 dark:hover:text-white transition-colors">
                 Expenses
               </a>
               <a href="#features" className="hover:text-slate-900 dark:hover:text-white transition-colors">
                 Subscriptions
               </a>
-              <a href="#telegram" className="hover:text-slate-900 dark:hover:text-white transition-colors">
-                Telegram Bot
+              <a href="#all-features" className="hover:text-slate-900 dark:hover:text-white transition-colors">
+                All Features
               </a>
               <a href="#faq" className="hover:text-slate-900 dark:hover:text-white transition-colors">
                 FAQ
