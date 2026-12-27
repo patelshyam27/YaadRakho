@@ -1,9 +1,11 @@
 import { drizzle } from 'drizzle-orm/node-postgres';
-import { Pool, type PoolConfig } from 'pg';
+import pg, { type Pool as PgPool, type PoolConfig } from 'pg';
 import * as schema from './schema.ts';
 
+const { Pool } = pg;
+
 declare global {
-  var _postgresPool: Pool | undefined;
+  var _postgresPool: PgPool | undefined;
 }
 
 function cleanEnvValue(raw: string | undefined): string | undefined {
@@ -41,7 +43,7 @@ export const createPool = () => {
   if (!global._postgresPool) {
     global._postgresPool = new Pool(buildPoolConfig());
 
-    global._postgresPool.on('error', (err) => {
+    global._postgresPool.on('error', (err: Error) => {
       console.error('Unexpected error on idle SQL pool client:', err);
     });
   }

@@ -3,11 +3,14 @@
   "private": true,
   "version": "0.0.0",
   "type": "module",
+  "engines": {
+    "node": "22.x"
+  },
   "scripts": {
     "dev": "tsx server.ts",
     "start": "tsx server.ts",
     "build": "vite build",
-    "build:api": "esbuild src/server/app.ts --bundle --platform=node --format=esm --target=node20 --packages=external --outfile=api/index.js",
+    "build:api": "esbuild src/server/app.ts --bundle --platform=node --format=esm --target=node22 --packages=external --outfile=api/_app.mjs",
     "preview": "vite preview",
     "clean": "rm -rf dist server.js",
     "lint": "tsc --noEmit"
@@ -20,6 +23,7 @@
     "dotenv": "^17.2.3",
     "drizzle-kit": "^0.31.11",
     "drizzle-orm": "^0.45.4",
+    "esbuild": "^0.25.0",
     "express": "^4.21.2",
     "firebase": "^13.5.1",
     "firebase-admin": "^14.7.0",
@@ -38,7 +42,6 @@
     "@types/react": "^19.3.0",
     "@types/react-dom": "^19.3.0",
     "autoprefixer": "^10.4.21",
-    "esbuild": "^0.25.0",
     "tailwindcss": "^4.3.3",
     "tsx": "^4.21.0",
     "typescript": "^7.0.2",

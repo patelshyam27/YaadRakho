@@ -800,31 +800,33 @@ export function SubscriptionModal({
             )}
           </div>
 
+        </form>
+
+        {/* Footer */}
+        <div className="px-6 py-4 border-t border-slate-200 dark:border-slate-800 flex flex-col gap-3 shrink-0 bg-slate-50/70 dark:bg-slate-900">
           {error && (
             <div className="px-3.5 py-2.5 rounded-xl bg-red-50 dark:bg-red-950/40 border border-red-200 dark:border-red-900 text-xs font-medium text-red-700 dark:text-red-300">
               {error}
             </div>
           )}
-        </form>
-
-        {/* Footer */}
-        <div className="px-6 py-4 border-t border-slate-200 dark:border-slate-800 flex items-center justify-end gap-3 shrink-0 bg-slate-50/70 dark:bg-slate-900">
-          <button
-            type="button"
-            disabled={saving}
-            onClick={onClose}
-            className="px-4 py-2 text-sm font-medium rounded-xl border border-slate-200 dark:border-slate-700 text-slate-700 dark:text-slate-200 hover:bg-white dark:hover:bg-slate-800 transition-colors"
-          >
-            Cancel
-          </button>
-          <button
-            type="button"
-            disabled={saving}
-            onClick={(e) => void handleSubmit(e as unknown as React.FormEvent)}
-            className="px-5 py-2 text-sm font-semibold rounded-xl bg-blue-600 hover:bg-blue-700 text-white transition-colors disabled:opacity-60"
-          >
-            {saving ? 'Saving...' : editing ? 'Save Changes' : 'Save Subscription'}
-          </button>
+          <div className="flex items-center justify-end gap-3">
+            <button
+              type="button"
+              disabled={saving}
+              onClick={onClose}
+              className="px-4 py-2 text-sm font-medium rounded-xl border border-slate-200 dark:border-slate-700 text-slate-700 dark:text-slate-200 hover:bg-white dark:hover:bg-slate-800 transition-colors"
+            >
+              Cancel
+            </button>
+            <button
+              type="button"
+              disabled={saving}
+              onClick={(e) => void handleSubmit(e as unknown as React.FormEvent)}
+              className="px-5 py-2 text-sm font-semibold rounded-xl bg-blue-600 hover:bg-blue-700 text-white transition-colors disabled:opacity-60"
+            >
+              {saving ? 'Saving...' : editing ? 'Save Changes' : 'Save Subscription'}
+            </button>
+          </div>
         </div>
       </div>
     </div>

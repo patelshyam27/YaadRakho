@@ -112,6 +112,17 @@ import { PullToRefresh } from './components/PullToRefresh.tsx';
 import { BoltaWalletOverlay } from './components/BoltaWalletOverlay.tsx';
 import { voiceReactionManager } from './lib/voiceReactionManager.ts';
 
+async function parseJsonResponse<T>(res: Response): Promise<T> {
+  const raw = await res.text();
+  try {
+    return (raw ? JSON.parse(raw) : {}) as T;
+  } catch {
+    throw new Error(
+      `Server returned invalid response (${res.status}). Check /api/health?deep=1 and server logs.`,
+    );
+  }
+}
+
 type NavTab =
   | 'exp-dashboard'
   | 'exp-list'
@@ -566,7 +577,7 @@ export default function App() {
         method,
         body: JSON.stringify(payload),
       });
-      const data = (await res.json()) as { error?: string };
+      const data = await parseJsonResponse<{ error?: string }>(res);
       if (!res.ok) {
         throw new Error(data.error || 'Could not save subscription.');
       }
@@ -920,11 +931,11 @@ export default function App() {
       const url = editingExp ? `/api/expenses/${editingExp.id}` : '/api/expenses';
       const method = editingExp ? 'PUT' : 'POST';
       const res = await authFetch(url, { method, body: JSON.stringify(payload) });
-      const data = (await res.json()) as {
+      const data = await parseJsonResponse<{
         error?: string;
         alertResult?: { alertsSent: number };
         summary?: ExpenseDashboardSummary;
-      };
+      }>(res);
       if (!res.ok) throw new Error(data.error || 'Could not save expense.');
       const isCreate = !editingExp;
       setExpModalOpen(false);
