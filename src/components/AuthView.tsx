@@ -1323,6 +1323,15 @@ function formatAuthError(msg: string): string {
   if (msg.includes('auth/popup-closed-by-user')) {
     return 'Sign-in window was closed before completing authentication.';
   }
+  if (msg.includes('auth/popup-blocked')) {
+    return 'Your browser blocked the Google sign-in popup. Please allow popups for this site and try again.';
+  }
+  if (msg.includes('auth/unauthorized-domain')) {
+    return 'This preview domain is not yet listed under Firebase Console → Authentication → Settings → Authorized domains.';
+  }
+  if (msg.includes('access_denied') || msg.includes('has not completed the Google verification')) {
+    return 'Google Sign-In is still in Testing mode for this project. Publish the OAuth consent screen in Google Cloud Console (booming-method-w4flp) or add this email as a Test User.';
+  }
   if (msg.includes('auth/invalid-credential') || msg.includes('auth/wrong-password')) {
     return 'Incorrect email or password.';
   }

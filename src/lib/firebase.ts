@@ -21,10 +21,11 @@ export const GOOGLE_CALENDAR_SCOPES = [
 const app = getApps().length ? getApp() : initializeApp(firebaseConfig);
 export const auth = getAuth(app);
 
+// Keep default Google Sign-In strictly to basic identity scopes so any user can log in
+// without triggering Google's sensitive-scope verification wall.
+// Calendar scopes are requested lazily only inside connectGoogleCalendar().
 export const googleAuthProvider = new GoogleAuthProvider();
-for (const scope of GOOGLE_CALENDAR_SCOPES) {
-  googleAuthProvider.addScope(scope);
-}
+googleAuthProvider.setCustomParameters({ prompt: 'select_account' });
 
 // Keep the Google Workspace OAuth access token strictly in memory (never localStorage/sessionStorage).
 let cachedGoogleAccessToken: string | null = null;
@@ -61,10 +62,8 @@ export function clearGoogleCalendarAccessToken(): void {
 }
 
 export const signInWithGoogle = async () => {
-  const result = await signInWithPopup(auth, googleAuthProvider);
-  const credential = GoogleAuthProvider.credentialFromResult(result);
-  storeGoogleCredentialToken(credential?.accessToken);
-  return result;
+  clearGoogleCalendarAccessToken();
+  return signInWithPopup(auth, googleAuthProvider);
 };
 
 /**
