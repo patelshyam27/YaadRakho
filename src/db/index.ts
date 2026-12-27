@@ -6,8 +6,14 @@ declare global {
   var _postgresPool: Pool | undefined;
 }
 
+function cleanEnvValue(raw: string | undefined): string | undefined {
+  if (!raw) return undefined;
+  const trimmed = raw.trim().replace(/^["']|["']$/g, '').trim();
+  return trimmed.length > 0 ? trimmed : undefined;
+}
+
 function buildPoolConfig(): PoolConfig {
-  const databaseUrl = process.env['DATABASE_URL'];
+  const databaseUrl = cleanEnvValue(process.env['DATABASE_URL']);
   const isServerless = Boolean(process.env['VERCEL']);
 
   if (databaseUrl) {
@@ -16,15 +22,16 @@ function buildPoolConfig(): PoolConfig {
       connectionString: databaseUrl,
       ssl: isLocal ? false : { rejectUnauthorized: false },
       max: isServerless ? 3 : 10,
+      idleTimeoutMillis: isServerless ? 10000 : 30000,
       connectionTimeoutMillis: 15000,
     };
   }
 
   return {
-    host: process.env['SQL_HOST'],
-    user: process.env['SQL_USER'],
-    password: process.env['SQL_PASSWORD'],
-    database: process.env['SQL_DB_NAME'],
+    host: cleanEnvValue(process.env['SQL_HOST']),
+    user: cleanEnvValue(process.env['SQL_USER']),
+    password: cleanEnvValue(process.env['SQL_PASSWORD']),
+    database: cleanEnvValue(process.env['SQL_DB_NAME']),
     max: isServerless ? 3 : 10,
     connectionTimeoutMillis: 15000,
   };
@@ -41,5 +48,5 @@ export const createPool = () => {
   return global._postgresPool;
 };
 
-const pool = createPool();
+export const pool = createPool();
 export const db = drizzle(pool, { schema });

@@ -2,7 +2,7 @@ import 'dotenv/config';
 import express from 'express';
 import { and, asc, desc, eq, inArray } from 'drizzle-orm';
 import { z } from 'zod';
-import { db } from '../db/index.ts';
+import { db, pool } from '../db/index.ts';
 import {
   notificationHistory,
   paymentHistory,
@@ -196,9 +196,41 @@ async function fetchUserSubscriptions(userId: number): Promise<SubscriptionItem[
 // Public Health & Telegram Webhook
 // ====================================================
 
-app.get('/api/health', (_req, res) => {
-  const dbConfigured = Boolean(process.env['DATABASE_URL'] || (process.env['SQL_HOST'] && process.env['SQL_DB_NAME']));
-  res.json({ ok: true, service: 'YaadRakho', dbConfigured, telegramConfigured: Boolean(process.env['TELEGRAM_BOT_TOKEN']) });
+app.get('/api/health', async (req, res) => {
+  const dbConfigured = Boolean(
+    process.env['DATABASE_URL']?.trim() ||
+      (process.env['SQL_HOST']?.trim() && process.env['SQL_DB_NAME']?.trim()),
+  );
+  const telegramConfigured = Boolean(process.env['TELEGRAM_BOT_TOKEN']?.trim());
+
+  if (req.query['deep'] !== '1') {
+    res.json({ ok: true, service: 'YaadRakho', dbConfigured, telegramConfigured });
+    return;
+  }
+
+  let dbConnected = false;
+  let dbError: string | undefined;
+  if (dbConfigured) {
+    try {
+      await pool.query('SELECT 1');
+      dbConnected = true;
+    } catch (err) {
+      const rawMsg = err instanceof Error ? err.message : 'Database connection failed';
+      // Strip anything resembling credentials or connection URIs
+      dbError = rawMsg.replace(/postgres(?:ql)?:\/\/\S+/gi, '[redacted-uri]').slice(0, 180);
+    }
+  } else {
+    dbError = 'DATABASE_URL is not configured in environment variables.';
+  }
+
+  res.status(dbConnected ? 200 : 503).json({
+    ok: dbConnected,
+    service: 'YaadRakho',
+    dbConfigured,
+    dbConnected,
+    ...(dbError ? { dbError } : {}),
+    telegramConfigured,
+  });
 });
 
 // Vercel Cron / external scheduler endpoint for reminders & scheduled expense reports
@@ -1253,6 +1285,17 @@ app.get('/api/export/csv', requireAuth, async (req: AuthRequest, res) => {
 
 // Register Expense Tracker, Budget, Affordability & Alert Routes
 registerExpenseRoutes(app);
+
+// Ensure unexpected server errors always return JSON instead of HTML/plain text
+app.use((err: unknown, _req: express.Request, res: express.Response, _next: express.NextFunction) => {
+  console.error('Unhandled API error:', err);
+  if (res.headersSent) return;
+  const message =
+    err instanceof SyntaxError && 'body' in err
+      ? 'Invalid JSON request body.'
+      : 'Internal server error.';
+  res.status(err instanceof SyntaxError ? 400 : 500).json({ error: message });
+});
 
 export { app };
 export default app;
