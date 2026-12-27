@@ -422,8 +422,10 @@ var db = drizzle(pool, { schema: schema_exports });
 // src/lib/firebase-admin.ts
 import fs from "node:fs";
 import path from "node:path";
-import { initializeApp, getApps, getApp, cert } from "firebase-admin/app";
-import { getAuth } from "firebase-admin/auth";
+import { createRemoteJWKSet, jwtVerify } from "jose";
+var FIREBASE_JWKS = createRemoteJWKSet(
+  new URL("https://www.googleapis.com/service_accounts/v1/jwk/securetoken@system.gserviceaccount.com")
+);
 function resolveProjectId() {
   const envId = process.env["FIREBASE_PROJECT_ID"]?.trim().replace(/^["']|["']$/g, "");
   if (envId) return envId;
@@ -437,25 +439,27 @@ function resolveProjectId() {
   }
   return "booming-method-w4flp";
 }
-function createAdminApp() {
-  if (getApps().length) return getApp();
+async function verifyFirebaseIdToken(token) {
   const projectId = resolveProjectId();
-  const rawServiceAccount = process.env["FIREBASE_SERVICE_ACCOUNT_JSON"]?.trim();
-  if (rawServiceAccount) {
-    try {
-      const sa = JSON.parse(rawServiceAccount);
-      return initializeApp({
-        credential: cert(sa),
-        projectId: sa.projectId || projectId
-      });
-    } catch (err) {
-      console.error("Invalid FIREBASE_SERVICE_ACCOUNT_JSON (falling back to projectId):", err);
-    }
+  const { payload } = await jwtVerify(token, FIREBASE_JWKS, {
+    issuer: `https://securetoken.google.com/${projectId}`,
+    audience: projectId,
+    algorithms: ["RS256"],
+    clockTolerance: 60
+  });
+  if (typeof payload.sub !== "string" || payload.sub.length === 0 || payload.sub.length > 128) {
+    throw new Error("Invalid Firebase token subject (uid).");
   }
-  return initializeApp({ projectId });
+  if (typeof payload["auth_time"] === "number" && payload["auth_time"] > Math.floor(Date.now() / 1e3) + 60) {
+    throw new Error("Firebase token auth_time is in the future.");
+  }
+  return {
+    uid: payload.sub,
+    email: typeof payload["email"] === "string" ? payload["email"] : void 0,
+    name: typeof payload["name"] === "string" ? payload["name"] : void 0,
+    picture: typeof payload["picture"] === "string" ? payload["picture"] : void 0
+  };
 }
-var adminApp = createAdminApp();
-var adminAuth = getAuth(adminApp);
 
 // src/middleware/auth.ts
 var requireAuth = async (req, res, next) => {
@@ -470,7 +474,7 @@ var requireAuth = async (req, res, next) => {
     return;
   }
   try {
-    req.user = await adminAuth.verifyIdToken(token);
+    req.user = await verifyFirebaseIdToken(token);
     next();
     return;
   } catch (error) {
