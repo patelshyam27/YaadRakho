@@ -1,5 +1,5 @@
 import { eq } from 'drizzle-orm';
-import { db } from '../db/index.ts';
+import { db, ensureExtendedSchema } from '../db/index.ts';
 import { telegramConnections, users } from '../db/schema.ts';
 import { DEFAULT_PRESET_DAYS, DEFAULT_REMINDER_TIME, DEFAULT_TIMEZONE } from '../shared/calculations.ts';
 import { isOwnerAdminEmail } from '../shared/admin.ts';
@@ -11,6 +11,7 @@ export async function getOrCreateUser(params: {
   photoUrl?: string | null;
 }) {
   try {
+    await ensureExtendedSchema();
     const cleanEmail = params.email || '';
     const fallbackName = cleanEmail ? cleanEmail.split('@')[0] : 'YaadRakho User';
     const cleanName = params.fullName?.trim() || fallbackName;
@@ -67,6 +68,7 @@ export async function getOrCreateUser(params: {
 
 export async function getUserProfileWithTelegram(userId: number) {
   try {
+    await ensureExtendedSchema();
     const [user] = await db.select().from(users).where(eq(users.id, userId)).limit(1);
     if (!user) return null;
 
@@ -94,6 +96,7 @@ export async function getUserProfileWithTelegram(userId: number) {
       telegramNotificationsEnabled: user.telegramNotificationsEnabled,
       telegramUsername: conn?.connectionStatus === 'connected' ? conn.telegramUsername : null,
       telegramConnectedAt: conn?.connectionStatus === 'connected' ? conn.connectedAt.toISOString() : null,
+      upiId: user.upiId ?? null,
       isAdmin: isOwnerAdminEmail(user.email),
       createdAt: user.createdAt.toISOString(),
       updatedAt: user.updatedAt.toISOString(),

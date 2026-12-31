@@ -33,6 +33,7 @@ import {
   PiggyBank,
   ChevronDown,
   CalendarDays,
+  Upload,
 } from 'lucide-react';
 import { formatCurrencyFromPaise, formatReadableShortDate } from '../shared/calculations.ts';
 import type {
@@ -55,7 +56,6 @@ import {
 import { BudgetFuelGauge } from '../components/BudgetFuelGauge.tsx';
 import { SavingsAndIncomePanel } from '../components/SavingsAndIncomePanel.tsx';
 import { CategoryHeatmap } from '../components/CategoryHeatmap.tsx';
-import { BillSplitModal } from '../components/BillSplitModal.tsx';
 import { MoneyStoryModal } from '../components/MoneyStoryModal.tsx';
 import { CategoryBubblesChart } from '../components/CategoryBubblesChart.tsx';
 import { ScratchCardModal } from '../components/ScratchCardModal.tsx';
@@ -67,6 +67,9 @@ interface ExpenseDashboardViewProps {
   telegramStatus: TelegramConfigStatus | null;
   darkMode: boolean;
   onAddExpense: () => void;
+  onOpenImport?: () => void;
+  onOpenNewSplit?: () => void;
+  openSplitsCount?: number;
   onCheckAffordability: () => void;
   onNavigate: (tab: string) => void;
   onSetupDemo: () => void;
@@ -82,6 +85,9 @@ export function ExpenseDashboardView({
   telegramStatus,
   darkMode,
   onAddExpense,
+  onOpenImport,
+  onOpenNewSplit,
+  openSplitsCount = 0,
   onCheckAffordability,
   onNavigate,
   onSetupDemo,
@@ -93,7 +99,6 @@ export function ExpenseDashboardView({
   const [noSpendDays, setNoSpendDays] = React.useState<string[]>(() => loadNoSpendDays());
   const [showSavingsPanel, setShowSavingsPanel] = React.useState(false);
   const [showHeatmap, setShowHeatmap] = React.useState(false);
-  const [splitOpen, setSplitOpen] = React.useState(false);
   const [storyOpen, setStoryOpen] = React.useState(false);
   const [scratchOpen, setScratchOpen] = React.useState(false);
   const [catChartMode, setCatChartMode] = React.useState<'bubbles' | 'pie'>('bubbles');
@@ -262,6 +267,16 @@ export function ExpenseDashboardView({
               <ShoppingBag className="w-4 h-4 text-blue-600 dark:text-blue-400" />
               Can I Buy?
             </button>
+            {onOpenImport && (
+              <button
+                type="button"
+                onClick={onOpenImport}
+                className="interactive-press inline-flex items-center justify-center gap-2 px-4 py-2.5 rounded-xl border border-blue-200 dark:border-blue-800/70 bg-blue-50/70 dark:bg-blue-950/35 text-sm font-semibold text-blue-700 dark:text-blue-300 hover:bg-blue-100 dark:hover:bg-blue-900/50"
+              >
+                <Upload className="w-4 h-4" />
+                Import SMS / CSV
+              </button>
+            )}
           </div>
         </div>
 
@@ -278,10 +293,16 @@ export function ExpenseDashboardView({
       {/* Clean Tools Grid — clear spacing & plain labels for mobile & desktop */}
       <div className="grid grid-cols-2 sm:grid-cols-4 gap-3">
         {[
-          { label: 'Split Bill', sub: 'Share dinner/cab', icon: Users, onClick: () => setSplitOpen(true), tint: 'bg-indigo-50 text-indigo-600 dark:bg-indigo-950/60 dark:text-indigo-400' },
+          {
+            label: 'Split Bill',
+            sub: openSplitsCount > 0 ? `${openSplitsCount} open balance(s)` : 'Share & track UPI',
+            icon: Users,
+            onClick: () => (onOpenNewSplit ? onOpenNewSplit() : onNavigate('exp-splits')),
+            tint: 'bg-indigo-50 text-indigo-600 dark:bg-indigo-950/60 dark:text-indigo-400',
+          },
           { label: 'Money Story', sub: 'Monthly recap PNG', icon: Sparkles, onClick: () => setStoryOpen(true), tint: 'bg-violet-50 text-violet-600 dark:bg-violet-950/60 dark:text-violet-400' },
           { label: 'Piggy Bank', sub: showSavingsPanel ? 'Hide goals & rain' : 'Goals & money rain', icon: PiggyBank, onClick: () => setShowSavingsPanel((s) => !s), tint: showSavingsPanel ? 'bg-emerald-600 text-white' : 'bg-emerald-50 text-emerald-600 dark:bg-emerald-950/60 dark:text-emerald-400' },
-          { label: 'Budget Limits', sub: 'Set monthly cap', icon: SlidersHorizontal, onClick: () => onNavigate('exp-budget'), tint: 'bg-amber-50 text-amber-600 dark:bg-amber-950/60 dark:text-amber-400' },
+          { label: 'Split Tracker', sub: 'Settle & remind', icon: SlidersHorizontal, onClick: () => onNavigate('exp-splits'), tint: 'bg-amber-50 text-amber-600 dark:bg-amber-950/60 dark:text-amber-400' },
         ].map((tool) => {
           const Icon = tool.icon;
           return (
@@ -348,18 +369,7 @@ export function ExpenseDashboardView({
         )}
       </div>
 
-      {/* Bill Split & Money Story Modals */}
-      <BillSplitModal
-        open={splitOpen}
-        onClose={() => setSplitOpen(false)}
-        onLogShare={(draft) => {
-          if (onLogSplitShare) {
-            onLogSplitShare(draft);
-          } else {
-            onAddExpense();
-          }
-        }}
-      />
+      {/* Money Story & Scratch Card Modals */}
       <MoneyStoryModal
         open={storyOpen}
         onClose={() => setStoryOpen(false)}

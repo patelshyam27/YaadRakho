@@ -35,13 +35,17 @@ async function startServer() {
   startTelegramPollingLoop();
 
   // Start server-side reminder & scheduled expense report scheduler every 15 seconds.
+  const runScheduledTicks = () => {
+    void processDueReminders().catch((err) => {
+      console.warn('[scheduler] processDueReminders skipped:', err instanceof Error ? err.message : err);
+    });
+    void processScheduledExpenseReports().catch((err) => {
+      console.warn('[scheduler] processScheduledExpenseReports skipped:', err instanceof Error ? err.message : err);
+    });
+  };
   setTimeout(() => {
-    void processDueReminders();
-    void processScheduledExpenseReports();
-    setInterval(() => {
-      void processDueReminders();
-      void processScheduledExpenseReports();
-    }, 15_000);
+    runScheduledTicks();
+    setInterval(runScheduledTicks, 15_000);
   }, 10_000);
 }
 

@@ -45,6 +45,7 @@ import {
 } from '../server/expense-engine.ts';
 import { registerExpenseRoutes } from '../server/expense-routes.ts';
 import { registerAdminRoutes } from '../server/admin-routes.ts';
+import { registerSplitRoutes } from '../server/split-routes.ts';
 import {
   advanceRenewalDate,
   buildSampleSubscriptionsData,
@@ -1343,6 +1344,8 @@ app.get('/api/export/csv', requireAuth, async (req: AuthRequest, res) => {
 
 // Register Expense Tracker, Budget, Affordability & Alert Routes
 registerExpenseRoutes(app);
+// Register Persistent Split Tracker & UPI Settle Reminder Routes
+registerSplitRoutes(app);
 // Register Owner-Only Admin Console Routes (enforced strictly via shyamweb27@gmail.com)
 registerAdminRoutes(app);
 

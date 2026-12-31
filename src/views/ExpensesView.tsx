@@ -7,6 +7,7 @@ import {
   Trash2,
   Repeat,
   CheckCircle2,
+  Upload,
 } from 'lucide-react';
 import {
   addDaysToDateOnly,
@@ -29,6 +30,7 @@ interface ExpensesViewProps {
   budget: BudgetConfig | null;
   timezone: string;
   onAddExpense: () => void;
+  onOpenImport?: () => void;
   onEditExpense: (item: ExpenseItem) => void;
   onDeleteExpense: (item: ExpenseItem) => void;
   onExportCsv: (period: 'today' | 'week' | 'month' | 'year' | 'custom', start?: string, end?: string) => void;
@@ -42,6 +44,7 @@ export function ExpensesView({
   budget,
   timezone,
   onAddExpense,
+  onOpenImport,
   onEditExpense,
   onDeleteExpense,
   onExportCsv,
@@ -111,6 +114,16 @@ export function ExpensesView({
         </div>
 
         <div className="flex flex-wrap gap-2">
+          {onOpenImport && (
+            <button
+              type="button"
+              onClick={onOpenImport}
+              className="inline-flex items-center gap-1.5 px-3.5 py-2 rounded-xl border border-blue-200 dark:border-blue-800/70 bg-blue-50/70 dark:bg-blue-950/40 text-xs font-bold text-blue-700 dark:text-blue-300 hover:bg-blue-100 dark:hover:bg-blue-900/50"
+            >
+              <Upload className="w-4 h-4" />
+              Import SMS / CSV
+            </button>
+          )}
           <button
             type="button"
             onClick={() => onExportCsv(periodTab === 'all' ? 'custom' : periodTab, periodTab === 'all' ? '2000-01-01' : undefined, periodTab === 'all' ? addDaysToDateOnly(today, 365) : undefined)}

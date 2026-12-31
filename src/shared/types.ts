@@ -36,6 +36,7 @@ export interface UserProfile {
   telegramNotificationsEnabled: boolean;
   telegramUsername?: string | null;
   telegramConnectedAt?: string | null;
+  upiId?: string | null;
   isAdmin?: boolean;
   createdAt: string;
   updatedAt: string;
@@ -197,7 +198,7 @@ export const SUPPORTED_TIMEZONES = [
 // ====================================================
 
 export type ExpenseType = 'variable' | 'fixed' | 'subscription';
-export type ExpenseSource = 'web' | 'telegram' | 'subscription_renewal' | 'recurring' | 'demo';
+export type ExpenseSource = 'web' | 'telegram' | 'subscription_renewal' | 'recurring' | 'import' | 'demo';
 export type RecurringFrequency = 'daily' | 'weekly' | 'monthly' | 'yearly';
 export type ExpensePaymentMethod =
   | 'Cash'
@@ -479,3 +480,39 @@ export interface ParsedQuickExpense {
   reason?: string;
 }
 
+export interface SplitParticipantItem {
+  id: number;
+  splitId: number;
+  friendName: string;
+  friendUpiId: string | null;
+  sharePaise: number;
+  status: 'pending' | 'settled';
+  settledAt: string | null;
+  lastRemindedAt: string | null;
+  createdAt: string;
+}
+
+export interface ExpenseSplitItem {
+  id: number;
+  userId: number;
+  title: string;
+  category: string;
+  totalAmountPaise: number;
+  mySharePaise: number;
+  paidByMe: boolean;
+  splitDate: string;
+  notes: string | null;
+  expenseId: number | null;
+  status: 'open' | 'settled';
+  participants: SplitParticipantItem[];
+  createdAt: string;
+  updatedAt: string;
+}
+
+export interface SplitsSummary {
+  totalOwedToYouPaise: number;
+  totalYouOwePaise: number;
+  netBalancePaise: number;
+  openSplitsCount: number;
+  openParticipantsCount: number;
+}

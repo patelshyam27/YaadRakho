@@ -7,8 +7,8 @@ var __export = (target, all) => {
 // src/server/app.ts
 import "dotenv/config";
 import express from "express";
-import { and as and5, asc as asc3, desc as desc6, eq as eq7, inArray as inArray2 } from "drizzle-orm";
-import { z as z3 } from "zod";
+import { and as and6, asc as asc3, desc as desc7, eq as eq8, inArray as inArray3 } from "drizzle-orm";
+import { z as z4 } from "zod";
 
 // src/db/index.ts
 import { drizzle } from "drizzle-orm/node-postgres";
@@ -22,11 +22,13 @@ __export(schema_exports, {
   customExpenseCategories: () => customExpenseCategories,
   expenseAlertHistory: () => expenseAlertHistory,
   expenseNotificationPrefs: () => expenseNotificationPrefs,
+  expenseSplits: () => expenseSplits,
   expenses: () => expenses,
   notificationHistory: () => notificationHistory,
   paymentHistory: () => paymentHistory,
   recurringExpenses: () => recurringExpenses,
   reminders: () => reminders,
+  splitParticipants: () => splitParticipants,
   subscriptions: () => subscriptions,
   subscriptionsRelations: () => subscriptionsRelations,
   telegramConnections: () => telegramConnections,
@@ -60,6 +62,7 @@ var users = pgTable("users", {
   defaultReminderTime: text("default_reminder_time").notNull().default("09:00"),
   telegramConnected: boolean("telegram_connected").notNull().default(false),
   telegramNotificationsEnabled: boolean("telegram_notifications_enabled").notNull().default(true),
+  upiId: text("upi_id"),
   createdAt: timestamp("created_at", { withTimezone: true }).defaultNow().notNull(),
   updatedAt: timestamp("updated_at", { withTimezone: true }).defaultNow().notNull()
 });
@@ -346,6 +349,52 @@ var expenseAlertHistory = pgTable(
     index("expense_alert_history_sent_at_idx").on(table.sentAt)
   ]
 );
+var expenseSplits = pgTable(
+  "expense_splits",
+  {
+    id: serial("id").primaryKey(),
+    userId: integer("user_id").references(() => users.id, { onDelete: "cascade" }).notNull(),
+    title: text("title").notNull(),
+    category: text("category").notNull().default("Food & Dining"),
+    totalAmountPaise: integer("total_amount_paise").notNull(),
+    mySharePaise: integer("my_share_paise").notNull(),
+    paidByMe: boolean("paid_by_me").notNull().default(true),
+    splitDate: text("split_date").notNull(),
+    // YYYY-MM-DD
+    notes: text("notes"),
+    expenseId: integer("expense_id").references(() => expenses.id, {
+      onDelete: "set null"
+    }),
+    status: text("status").notNull().default("open"),
+    // open | settled
+    createdAt: timestamp("created_at", { withTimezone: true }).defaultNow().notNull(),
+    updatedAt: timestamp("updated_at", { withTimezone: true }).defaultNow().notNull()
+  },
+  (table) => [
+    index("expense_splits_user_id_idx").on(table.userId),
+    index("expense_splits_status_idx").on(table.userId, table.status)
+  ]
+);
+var splitParticipants = pgTable(
+  "split_participants",
+  {
+    id: serial("id").primaryKey(),
+    splitId: integer("split_id").references(() => expenseSplits.id, { onDelete: "cascade" }).notNull(),
+    userId: integer("user_id").references(() => users.id, { onDelete: "cascade" }).notNull(),
+    friendName: text("friend_name").notNull(),
+    friendUpiId: text("friend_upi_id"),
+    sharePaise: integer("share_paise").notNull(),
+    status: text("status").notNull().default("pending"),
+    // pending | settled
+    settledAt: timestamp("settled_at", { withTimezone: true }),
+    lastRemindedAt: timestamp("last_reminded_at", { withTimezone: true }),
+    createdAt: timestamp("created_at", { withTimezone: true }).defaultNow().notNull()
+  },
+  (table) => [
+    index("split_participants_split_id_idx").on(table.splitId),
+    index("split_participants_user_id_idx").on(table.userId)
+  ]
+);
 var usersRelations = relations(users, ({ many, one }) => ({
   subscriptions: many(subscriptions),
   reminders: many(reminders),
@@ -394,8 +443,11 @@ function buildPoolConfig() {
       connectionString: databaseUrl,
       ssl: isLocal ? false : { rejectUnauthorized: false },
       max: isServerless ? 3 : 10,
-      idleTimeoutMillis: isServerless ? 1e4 : 3e4,
-      connectionTimeoutMillis: 15e3
+      idleTimeoutMillis: isServerless ? 5e3 : 1e4,
+      connectionTimeoutMillis: 15e3,
+      keepAlive: true,
+      keepAliveInitialDelayMillis: 1e4,
+      allowExitOnIdle: true
     };
   }
   return {
@@ -404,20 +456,82 @@ function buildPoolConfig() {
     password: cleanEnvValue(process.env["SQL_PASSWORD"]),
     database: cleanEnvValue(process.env["SQL_DB_NAME"]),
     max: isServerless ? 3 : 10,
-    connectionTimeoutMillis: 15e3
+    idleTimeoutMillis: isServerless ? 5e3 : 1e4,
+    connectionTimeoutMillis: 15e3,
+    keepAlive: true,
+    keepAliveInitialDelayMillis: 1e4,
+    allowExitOnIdle: true
   };
+}
+function isTransientIdleDisconnect(err) {
+  const msg = (err.message || "").toLowerCase();
+  const code = (err.code || "").toUpperCase();
+  return msg.includes("connection terminated") || msg.includes("connection reset") || msg.includes("socket closed") || code === "ECONNRESET" || code === "ETIMEDOUT" || code === "EPIPE" || code === "57P01";
 }
 var createPool = () => {
   if (!global._postgresPool) {
     global._postgresPool = new Pool(buildPoolConfig());
     global._postgresPool.on("error", (err) => {
-      console.error("Unexpected error on idle SQL pool client:", err);
+      if (isTransientIdleDisconnect(err)) {
+        console.warn("[db] Idle PostgreSQL connection closed by upstream; pool will reconnect cleanly.");
+        return;
+      }
+      console.error("[db] PostgreSQL pool error:", err.message);
     });
   }
   return global._postgresPool;
 };
 var pool = createPool();
 var db = drizzle(pool, { schema: schema_exports });
+var schemaReadyPromise = null;
+function ensureExtendedSchema() {
+  if (!schemaReadyPromise) {
+    schemaReadyPromise = (async () => {
+      try {
+        await pool.query(`ALTER TABLE users ADD COLUMN IF NOT EXISTS upi_id TEXT`);
+        await pool.query(`
+          CREATE TABLE IF NOT EXISTS expense_splits (
+            id SERIAL PRIMARY KEY,
+            user_id INTEGER NOT NULL REFERENCES users(id) ON DELETE CASCADE,
+            title TEXT NOT NULL,
+            category TEXT NOT NULL DEFAULT 'Food & Dining',
+            total_amount_paise INTEGER NOT NULL,
+            my_share_paise INTEGER NOT NULL,
+            paid_by_me BOOLEAN NOT NULL DEFAULT TRUE,
+            split_date TEXT NOT NULL,
+            notes TEXT,
+            expense_id INTEGER REFERENCES expenses(id) ON DELETE SET NULL,
+            status TEXT NOT NULL DEFAULT 'open',
+            created_at TIMESTAMPTZ NOT NULL DEFAULT NOW(),
+            updated_at TIMESTAMPTZ NOT NULL DEFAULT NOW()
+          )
+        `);
+        await pool.query(`CREATE INDEX IF NOT EXISTS expense_splits_user_id_idx ON expense_splits(user_id)`);
+        await pool.query(`CREATE INDEX IF NOT EXISTS expense_splits_status_idx ON expense_splits(user_id, status)`);
+        await pool.query(`
+          CREATE TABLE IF NOT EXISTS split_participants (
+            id SERIAL PRIMARY KEY,
+            split_id INTEGER NOT NULL REFERENCES expense_splits(id) ON DELETE CASCADE,
+            user_id INTEGER NOT NULL REFERENCES users(id) ON DELETE CASCADE,
+            friend_name TEXT NOT NULL,
+            friend_upi_id TEXT,
+            share_paise INTEGER NOT NULL,
+            status TEXT NOT NULL DEFAULT 'pending',
+            settled_at TIMESTAMPTZ,
+            last_reminded_at TIMESTAMPTZ,
+            created_at TIMESTAMPTZ NOT NULL DEFAULT NOW()
+          )
+        `);
+        await pool.query(`CREATE INDEX IF NOT EXISTS split_participants_split_id_idx ON split_participants(split_id)`);
+        await pool.query(`CREATE INDEX IF NOT EXISTS split_participants_user_id_idx ON split_participants(user_id)`);
+      } catch (err) {
+        schemaReadyPromise = null;
+        throw err;
+      }
+    })();
+  }
+  return schemaReadyPromise;
+}
 
 // src/lib/firebase-admin.ts
 import fs from "node:fs";
@@ -948,6 +1062,7 @@ function buildSampleSubscriptionsData(timezone = DEFAULT_TIMEZONE) {
 // src/server/users-repo.ts
 async function getOrCreateUser(params) {
   try {
+    await ensureExtendedSchema();
     const cleanEmail = params.email || "";
     const fallbackName = cleanEmail ? cleanEmail.split("@")[0] : "YaadRakho User";
     const cleanName = params.fullName?.trim() || fallbackName;
@@ -986,6 +1101,7 @@ async function getOrCreateUser(params) {
 }
 async function getUserProfileWithTelegram(userId) {
   try {
+    await ensureExtendedSchema();
     const [user] = await db.select().from(users).where(eq(users.id, userId)).limit(1);
     if (!user) return null;
     const [conn] = await db.select({
@@ -1007,6 +1123,7 @@ async function getUserProfileWithTelegram(userId) {
       telegramNotificationsEnabled: user.telegramNotificationsEnabled,
       telegramUsername: conn?.connectionStatus === "connected" ? conn.telegramUsername : null,
       telegramConnectedAt: conn?.connectionStatus === "connected" ? conn.connectedAt.toISOString() : null,
+      upiId: user.upiId ?? null,
       isAdmin: isOwnerAdminEmail(user.email),
       createdAt: user.createdAt.toISOString(),
       updatedAt: user.updatedAt.toISOString()
@@ -8062,6 +8179,60 @@ function registerExpenseRoutes(app2) {
       res.status(500).json({ error: "Failed to answer question." });
     }
   });
+  app2.post("/api/expenses/import-commit", requireAuth, async (req, res) => {
+    try {
+      const importItemSchema = z.object({
+        title: z.string().trim().min(1, "Expense title is required").max(120),
+        amountPaise: z.number().int().min(100, "Amount must be at least \u20B91").max(1e9),
+        category: z.string().trim().min(1).max(60).default("Other"),
+        paymentMethod: paymentMethodSchema.default("UPI"),
+        merchantName: z.string().trim().max(120).nullable().optional(),
+        expenseDate: dateOnlySchema,
+        notes: z.string().trim().max(500).nullable().optional()
+      });
+      const parsed = z.object({
+        rows: z.array(importItemSchema).min(1, "Select at least one transaction to import").max(100)
+      }).safeParse(req.body);
+      if (!parsed.success) {
+        res.status(400).json({ error: parsed.error.issues[0]?.message || "Invalid import rows." });
+        return;
+      }
+      const user = await resolveUser(req);
+      const tz = user.timezone || DEFAULT_TIMEZONE;
+      const currency = user.preferredCurrency || "INR";
+      const currentTime = getCurrentTimeInTimezone(tz);
+      await db.insert(expenses).values(
+        parsed.data.rows.map((r) => ({
+          userId: user.id,
+          title: r.title,
+          amountPaise: r.amountPaise,
+          currency,
+          category: r.category,
+          paymentMethod: r.paymentMethod,
+          merchantName: r.merchantName ?? null,
+          expenseDate: r.expenseDate,
+          expenseTime: currentTime,
+          notes: r.notes ?? null,
+          expenseType: r.category === "Subscriptions" ? "subscription" : "variable",
+          source: "import",
+          isDemo: false
+        }))
+      );
+      void evaluateAndSendBudgetAlerts(user.id, {
+        triggerCategory: parsed.data.rows[0]?.category
+      });
+      const ctx = await fetchUserExpenseContext(user.id);
+      res.status(201).json({
+        ok: true,
+        importedCount: parsed.data.rows.length,
+        expenses: ctx.expenses,
+        summary: ctx.summary
+      });
+    } catch (err) {
+      console.error("POST /api/expenses/import-commit error:", err);
+      res.status(500).json({ error: "Failed to import expenses." });
+    }
+  });
   app2.post("/api/expense-demo/reset", requireAuth, async (req, res) => {
     try {
       const user = await resolveUser(req);
@@ -9029,44 +9200,443 @@ ${parsed.data.message}`;
   });
 }
 
+// src/server/split-routes.ts
+import { and as and5, desc as desc6, eq as eq7, inArray as inArray2 } from "drizzle-orm";
+import { z as z3 } from "zod";
+var UPI_VPA_REGEX = /^[a-zA-Z0-9._-]{2,64}@[a-zA-Z0-9.-]{2,32}$/;
+var DATE_ONLY_REGEX = /^\d{4}-\d{2}-\d{2}$/;
+function sanitizeOptionalVpa(raw) {
+  if (!raw) return null;
+  const trimmed = raw.trim();
+  if (!trimmed) return null;
+  if (!UPI_VPA_REGEX.test(trimmed)) return null;
+  return trimmed;
+}
+function buildSafeUpiPayLink(params) {
+  if (!UPI_VPA_REGEX.test(params.pa)) return null;
+  const qs = new URLSearchParams({
+    pa: params.pa,
+    pn: params.pn.slice(0, 60),
+    am: (params.amountPaise / 100).toFixed(2),
+    cu: "INR",
+    tn: params.note.slice(0, 80)
+  });
+  return `upi://pay?${qs.toString()}`;
+}
+var createSplitSchema = z3.object({
+  title: z3.string().trim().min(1, "Split title is required").max(120),
+  category: z3.string().trim().min(1).max(60).default("Food & Dining"),
+  totalAmountPaise: z3.number().int().min(100, "Total must be at least \u20B91").max(1e9),
+  mySharePaise: z3.number().int().min(0).max(1e9),
+  paidByMe: z3.boolean().default(true),
+  splitDate: z3.string().regex(DATE_ONLY_REGEX, "Date must be YYYY-MM-DD"),
+  notes: z3.string().trim().max(500).nullable().optional(),
+  logMyShare: z3.boolean().default(true),
+  participants: z3.array(
+    z3.object({
+      friendName: z3.string().trim().min(1, "Friend name is required").max(80),
+      sharePaise: z3.number().int().min(100, "Participant share must be at least \u20B91").max(1e9),
+      friendUpiId: z3.string().trim().max(100).nullable().optional().refine((val) => !val || UPI_VPA_REGEX.test(val), {
+        message: "Enter a valid UPI ID like friend@okaxis"
+      })
+    })
+  ).min(1, "Add at least one friend to split with").max(30)
+});
+var updateUpiSchema = z3.object({
+  upiId: z3.string().trim().max(100).nullable().optional().refine((val) => !val || UPI_VPA_REGEX.test(val), {
+    message: "Enter a valid UPI ID like yourname@okaxis"
+  })
+});
+async function resolveUser2(req) {
+  const decoded = req.user;
+  return getOrCreateUser({
+    uid: decoded.uid,
+    email: decoded.email ?? "",
+    fullName: typeof decoded.name === "string" ? decoded.name : void 0,
+    photoUrl: typeof decoded.picture === "string" ? decoded.picture : null
+  });
+}
+function mapParticipant(r) {
+  return {
+    id: r.id,
+    splitId: r.splitId,
+    friendName: r.friendName,
+    friendUpiId: r.friendUpiId ?? null,
+    sharePaise: r.sharePaise,
+    status: r.status === "settled" ? "settled" : "pending",
+    settledAt: r.settledAt ? r.settledAt.toISOString() : null,
+    lastRemindedAt: r.lastRemindedAt ? r.lastRemindedAt.toISOString() : null,
+    createdAt: r.createdAt.toISOString()
+  };
+}
+async function fetchUserSplitsBundle(userId) {
+  await ensureExtendedSchema();
+  const splitRows = await db.select().from(expenseSplits).where(eq7(expenseSplits.userId, userId)).orderBy(desc6(expenseSplits.splitDate), desc6(expenseSplits.id));
+  if (splitRows.length === 0) {
+    return {
+      splits: [],
+      summary: {
+        totalOwedToYouPaise: 0,
+        totalYouOwePaise: 0,
+        netBalancePaise: 0,
+        openSplitsCount: 0,
+        openParticipantsCount: 0
+      }
+    };
+  }
+  const splitIds = splitRows.map((s) => s.id);
+  const participantRows = await db.select().from(splitParticipants).where(and5(eq7(splitParticipants.userId, userId), inArray2(splitParticipants.splitId, splitIds)));
+  const bySplit = /* @__PURE__ */ new Map();
+  for (const p of participantRows) {
+    const arr = bySplit.get(p.splitId) ?? [];
+    arr.push(mapParticipant(p));
+    bySplit.set(p.splitId, arr);
+  }
+  let totalOwedToYouPaise = 0;
+  let totalYouOwePaise = 0;
+  let openSplitsCount = 0;
+  let openParticipantsCount = 0;
+  const splits = splitRows.map((s) => {
+    const parts = bySplit.get(s.id) ?? [];
+    const pendingParts = parts.filter((p) => p.status === "pending");
+    if (pendingParts.length > 0) {
+      openSplitsCount += 1;
+      openParticipantsCount += pendingParts.length;
+      for (const p of pendingParts) {
+        if (s.paidByMe) {
+          totalOwedToYouPaise += p.sharePaise;
+        } else {
+          totalYouOwePaise += p.sharePaise;
+        }
+      }
+    }
+    return {
+      id: s.id,
+      userId: s.userId,
+      title: s.title,
+      category: s.category,
+      totalAmountPaise: s.totalAmountPaise,
+      mySharePaise: s.mySharePaise,
+      paidByMe: s.paidByMe,
+      splitDate: s.splitDate,
+      notes: s.notes ?? null,
+      expenseId: s.expenseId ?? null,
+      status: s.status === "settled" ? "settled" : "open",
+      participants: parts,
+      createdAt: s.createdAt.toISOString(),
+      updatedAt: s.updatedAt.toISOString()
+    };
+  });
+  return {
+    splits,
+    summary: {
+      totalOwedToYouPaise,
+      totalYouOwePaise,
+      netBalancePaise: totalOwedToYouPaise - totalYouOwePaise,
+      openSplitsCount,
+      openParticipantsCount
+    }
+  };
+}
+function registerSplitRoutes(app2) {
+  app2.get("/api/splits", requireAuth, async (req, res) => {
+    try {
+      await ensureExtendedSchema();
+      const user = await resolveUser2(req);
+      const bundle = await fetchUserSplitsBundle(user.id);
+      res.json({
+        ...bundle,
+        upiId: user.upiId ?? null
+      });
+    } catch (err) {
+      console.error("GET /api/splits error:", err);
+      res.status(500).json({ error: "Failed to load bill splits." });
+    }
+  });
+  app2.patch("/api/splits/upi-id", requireAuth, async (req, res) => {
+    try {
+      await ensureExtendedSchema();
+      const parsed = updateUpiSchema.safeParse(req.body ?? {});
+      if (!parsed.success) {
+        res.status(400).json({ error: parsed.error.issues[0]?.message || "Invalid UPI ID format." });
+        return;
+      }
+      const user = await resolveUser2(req);
+      const cleanUpi = sanitizeOptionalVpa(parsed.data.upiId ?? null);
+      await db.update(users).set({ upiId: cleanUpi, updatedAt: /* @__PURE__ */ new Date() }).where(eq7(users.id, user.id));
+      res.json({ ok: true, upiId: cleanUpi });
+    } catch (err) {
+      console.error("PATCH /api/splits/upi-id error:", err);
+      res.status(500).json({ error: "Failed to save UPI ID." });
+    }
+  });
+  app2.post("/api/splits", requireAuth, async (req, res) => {
+    try {
+      await ensureExtendedSchema();
+      const parsed = createSplitSchema.safeParse(req.body);
+      if (!parsed.success) {
+        res.status(400).json({ error: parsed.error.issues[0]?.message || "Invalid split details." });
+        return;
+      }
+      const user = await resolveUser2(req);
+      const d = parsed.data;
+      let linkedExpenseId = null;
+      let expenseLogged = false;
+      if (d.logMyShare && d.mySharePaise >= 100) {
+        const expRes = await createExpenseRecord({
+          userId: user.id,
+          title: `${d.title} (my share)`,
+          amountPaise: d.mySharePaise,
+          category: d.category,
+          paymentMethod: "UPI",
+          expenseDate: d.splitDate,
+          notes: d.notes ? `${d.notes} \xB7 Split with ${d.participants.map((p) => p.friendName).join(", ")}` : `Split with ${d.participants.map((p) => p.friendName).join(", ")}`,
+          source: "web"
+        });
+        linkedExpenseId = expRes.expense.id;
+        expenseLogged = true;
+      }
+      const [createdSplit] = await db.insert(expenseSplits).values({
+        userId: user.id,
+        title: d.title,
+        category: d.category,
+        totalAmountPaise: d.totalAmountPaise,
+        mySharePaise: d.mySharePaise,
+        paidByMe: d.paidByMe,
+        splitDate: d.splitDate,
+        notes: d.notes ?? null,
+        expenseId: linkedExpenseId,
+        status: "open"
+      }).returning();
+      await db.insert(splitParticipants).values(
+        d.participants.map((p) => ({
+          splitId: createdSplit.id,
+          userId: user.id,
+          friendName: p.friendName,
+          friendUpiId: sanitizeOptionalVpa(p.friendUpiId ?? null),
+          sharePaise: p.sharePaise,
+          status: "pending"
+        }))
+      );
+      const bundle = await fetchUserSplitsBundle(user.id);
+      const createdItem = bundle.splits.find((s) => s.id === createdSplit.id) ?? null;
+      res.status(201).json({
+        split: createdItem,
+        splits: bundle.splits,
+        summary: bundle.summary,
+        expenseLogged
+      });
+    } catch (err) {
+      console.error("POST /api/splits error:", err);
+      res.status(500).json({ error: "Failed to create bill split." });
+    }
+  });
+  app2.post("/api/splits/:splitId/participants/:participantId/settle", requireAuth, async (req, res) => {
+    try {
+      await ensureExtendedSchema();
+      const splitId = Number(req.params["splitId"]);
+      const participantId = Number(req.params["participantId"]);
+      if (!Number.isInteger(splitId) || splitId <= 0 || !Number.isInteger(participantId) || participantId <= 0) {
+        res.status(400).json({ error: "Invalid split or participant ID." });
+        return;
+      }
+      const user = await resolveUser2(req);
+      const [participant] = await db.select().from(splitParticipants).where(
+        and5(
+          eq7(splitParticipants.id, participantId),
+          eq7(splitParticipants.splitId, splitId),
+          eq7(splitParticipants.userId, user.id)
+        )
+      ).limit(1);
+      if (!participant) {
+        res.status(404).json({ error: "Split participant not found." });
+        return;
+      }
+      const nextStatus = participant.status === "settled" ? "pending" : "settled";
+      await db.update(splitParticipants).set({
+        status: nextStatus,
+        settledAt: nextStatus === "settled" ? /* @__PURE__ */ new Date() : null
+      }).where(
+        and5(
+          eq7(splitParticipants.id, participantId),
+          eq7(splitParticipants.splitId, splitId),
+          eq7(splitParticipants.userId, user.id)
+        )
+      );
+      const siblings = await db.select({ status: splitParticipants.status }).from(splitParticipants).where(and5(eq7(splitParticipants.splitId, splitId), eq7(splitParticipants.userId, user.id)));
+      const allSettled = siblings.length > 0 && siblings.every((s) => s.status === "settled");
+      await db.update(expenseSplits).set({
+        status: allSettled ? "settled" : "open",
+        updatedAt: /* @__PURE__ */ new Date()
+      }).where(and5(eq7(expenseSplits.id, splitId), eq7(expenseSplits.userId, user.id)));
+      const bundle = await fetchUserSplitsBundle(user.id);
+      const split = bundle.splits.find((s) => s.id === splitId) ?? null;
+      res.json({ ok: true, split, splits: bundle.splits, summary: bundle.summary });
+    } catch (err) {
+      console.error("POST /api/splits/:splitId/participants/:participantId/settle error:", err);
+      res.status(500).json({ error: "Failed to update settlement status." });
+    }
+  });
+  app2.post("/api/splits/:splitId/participants/:participantId/remind", requireAuth, async (req, res) => {
+    try {
+      await ensureExtendedSchema();
+      const splitId = Number(req.params["splitId"]);
+      const participantId = Number(req.params["participantId"]);
+      if (!Number.isInteger(splitId) || splitId <= 0 || !Number.isInteger(participantId) || participantId <= 0) {
+        res.status(400).json({ error: "Invalid split or participant ID." });
+        return;
+      }
+      const user = await resolveUser2(req);
+      const [split] = await db.select().from(expenseSplits).where(and5(eq7(expenseSplits.id, splitId), eq7(expenseSplits.userId, user.id))).limit(1);
+      if (!split) {
+        res.status(404).json({ error: "Split not found." });
+        return;
+      }
+      const [participant] = await db.select().from(splitParticipants).where(
+        and5(
+          eq7(splitParticipants.id, participantId),
+          eq7(splitParticipants.splitId, splitId),
+          eq7(splitParticipants.userId, user.id)
+        )
+      ).limit(1);
+      if (!participant) {
+        res.status(404).json({ error: "Split participant not found." });
+        return;
+      }
+      const [conn] = await db.select().from(telegramConnections).where(
+        and5(
+          eq7(telegramConnections.userId, user.id),
+          eq7(telegramConnections.connectionStatus, "connected")
+        )
+      ).limit(1);
+      if (!conn) {
+        res.status(400).json({
+          error: "Connect your Telegram bot first to send split settle reminders."
+        });
+        return;
+      }
+      const amtText = formatCurrencyFromPaise(participant.sharePaise, user.preferredCurrency || "INR");
+      const dateText = formatReadableShortDate(split.splitDate);
+      const targetVpa = split.paidByMe ? user.upiId : participant.friendUpiId;
+      const payeeName = split.paidByMe ? user.fullName : participant.friendName;
+      const upiUri = targetVpa ? buildSafeUpiPayLink({
+        pa: targetVpa,
+        pn: payeeName || "YaadRakho",
+        amountPaise: participant.sharePaise,
+        note: `${split.title} split`
+      }) : null;
+      const forwardCopyText = split.paidByMe ? [
+        `Hi ${participant.friendName}! Friendly reminder for "${split.title}" (${dateText}): your share is ${amtText}.`,
+        ...user.upiId ? [`UPI ID: ${user.upiId}`] : [],
+        ...upiUri ? [`Pay link: ${upiUri}`] : []
+      ].join("\n") : `Reminder: Pay ${amtText} to ${participant.friendName} for "${split.title}" (${dateText}).${upiUri ? `
+UPI Link: ${upiUri}` : ""}`;
+      const telegramText = [
+        split.paidByMe ? "\u{1F4B8} Bill Split Settle Reminder" : "\u{1F91D} Pending Split Payment Reminder",
+        "",
+        split.paidByMe ? `${participant.friendName} owes you ${amtText} for "${split.title}" (${dateText}).` : `You owe ${participant.friendName} ${amtText} for "${split.title}" (${dateText}).`,
+        "",
+        ...targetVpa ? [`UPI ID: ${targetVpa}`] : ["Tip: Add your UPI ID in Split Tracker to include a 1-tap pay link."],
+        ...upiUri ? [`UPI Pay Link: ${upiUri}`] : [],
+        "",
+        "Forward this text to settle quickly:",
+        forwardCopyText
+      ].join("\n");
+      const delivery = await sendTelegramMessage({
+        chatId: conn.telegramChatId,
+        text: telegramText
+      });
+      await logNotification({
+        userId: user.id,
+        subscriptionName: split.title,
+        notificationType: "split_reminder",
+        message: telegramText,
+        deliveryStatus: delivery.ok ? "sent" : "failed",
+        errorMessage: delivery.error ?? null,
+        isDemo: false
+      });
+      if (!delivery.ok) {
+        res.status(delivery.notConfigured ? 503 : 400).json({
+          error: delivery.error || "Could not send Telegram reminder."
+        });
+        return;
+      }
+      const now = /* @__PURE__ */ new Date();
+      await db.update(splitParticipants).set({ lastRemindedAt: now }).where(and5(eq7(splitParticipants.id, participantId), eq7(splitParticipants.userId, user.id)));
+      const bundle = await fetchUserSplitsBundle(user.id);
+      res.json({
+        ok: true,
+        lastRemindedAt: now.toISOString(),
+        reminderText: forwardCopyText,
+        splits: bundle.splits,
+        summary: bundle.summary
+      });
+    } catch (err) {
+      console.error("POST /api/splits/:splitId/participants/:participantId/remind error:", err);
+      res.status(500).json({ error: "Failed to send split reminder." });
+    }
+  });
+  app2.delete("/api/splits/:splitId", requireAuth, async (req, res) => {
+    try {
+      await ensureExtendedSchema();
+      const splitId = Number(req.params["splitId"]);
+      if (!Number.isInteger(splitId) || splitId <= 0) {
+        res.status(400).json({ error: "Invalid split ID." });
+        return;
+      }
+      const user = await resolveUser2(req);
+      const [deleted] = await db.delete(expenseSplits).where(and5(eq7(expenseSplits.id, splitId), eq7(expenseSplits.userId, user.id))).returning({ id: expenseSplits.id });
+      if (!deleted) {
+        res.status(404).json({ error: "Split not found." });
+        return;
+      }
+      const bundle = await fetchUserSplitsBundle(user.id);
+      res.json({ ok: true, splits: bundle.splits, summary: bundle.summary });
+    } catch (err) {
+      console.error("DELETE /api/splits/:splitId error:", err);
+      res.status(500).json({ error: "Failed to delete split." });
+    }
+  });
+}
+
 // src/server/app.ts
 var app = express();
 app.set("trust proxy", 1);
 app.use(express.json({ limit: "1mb" }));
-var dateOnlySchema2 = z3.string().regex(/^\d{4}-\d{2}-\d{2}$/, "Date must be YYYY-MM-DD");
-var timeOnlySchema2 = z3.string().regex(/^\d{2}:\d{2}$/, "Time must be HH:mm");
-var customDateTimeSchema = z3.object({
-  id: z3.string().min(1).max(80),
+var dateOnlySchema2 = z4.string().regex(/^\d{4}-\d{2}-\d{2}$/, "Date must be YYYY-MM-DD");
+var timeOnlySchema2 = z4.string().regex(/^\d{2}:\d{2}$/, "Time must be HH:mm");
+var customDateTimeSchema = z4.object({
+  id: z4.string().min(1).max(80),
   date: dateOnlySchema2,
   time: timeOnlySchema2,
-  label: z3.string().max(120).optional(),
-  repeatEveryCycle: z3.boolean().optional(),
-  enabled: z3.boolean()
+  label: z4.string().max(120).optional(),
+  repeatEveryCycle: z4.boolean().optional(),
+  enabled: z4.boolean()
 });
-var reminderPreferencesSchema = z3.object({
-  presetDays: z3.array(z3.number().int().min(0).max(365)).max(15).default([7]),
-  customDays: z3.array(z3.number().int().min(0).max(365)).max(15).default([]),
-  customDateTimes: z3.array(customDateTimeSchema).max(20).default([]),
+var reminderPreferencesSchema = z4.object({
+  presetDays: z4.array(z4.number().int().min(0).max(365)).max(15).default([7]),
+  customDays: z4.array(z4.number().int().min(0).max(365)).max(15).default([]),
+  customDateTimes: z4.array(customDateTimeSchema).max(20).default([]),
   notificationTime: timeOnlySchema2.default("09:00"),
-  timezone: z3.string().min(1).max(64).default("Asia/Kolkata"),
-  useCustomTime: z3.boolean().default(false)
+  timezone: z4.string().min(1).max(64).default("Asia/Kolkata"),
+  useCustomTime: z4.boolean().default(false)
 });
-var subscriptionInputSchema = z3.object({
-  subscriptionName: z3.string().trim().min(1, "Subscription name is required").max(120),
-  websiteUrl: z3.string().trim().max(500).nullable().optional(),
-  logoUrl: z3.string().trim().max(500).nullable().optional(),
-  amountPaise: z3.number().int().min(100, "Amount must be at least \u20B91").max(1e9),
-  currency: z3.string().trim().min(3).max(3).default("INR"),
-  billingCycle: z3.enum(["monthly", "yearly"]).default("monthly"),
-  category: z3.string().trim().min(1).max(60).default("Other"),
+var subscriptionInputSchema = z4.object({
+  subscriptionName: z4.string().trim().min(1, "Subscription name is required").max(120),
+  websiteUrl: z4.string().trim().max(500).nullable().optional(),
+  logoUrl: z4.string().trim().max(500).nullable().optional(),
+  amountPaise: z4.number().int().min(100, "Amount must be at least \u20B91").max(1e9),
+  currency: z4.string().trim().min(3).max(3).default("INR"),
+  billingCycle: z4.enum(["monthly", "yearly"]).default("monthly"),
+  category: z4.string().trim().min(1).max(60).default("Other"),
   nextRenewalDate: dateOnlySchema2,
-  status: z3.enum(["active", "paused"]).default("active"),
-  paymentMethod: z3.enum(["UPI", "Credit Card", "Debit Card", "Net Banking", "Other"]).nullable().optional(),
-  autoRenewal: z3.boolean().default(true),
-  notes: z3.string().trim().max(1e3).nullable().optional(),
-  remindersEnabled: z3.boolean().default(true),
+  status: z4.enum(["active", "paused"]).default("active"),
+  paymentMethod: z4.enum(["UPI", "Credit Card", "Debit Card", "Net Banking", "Other"]).nullable().optional(),
+  autoRenewal: z4.boolean().default(true),
+  notes: z4.string().trim().max(1e3).nullable().optional(),
+  remindersEnabled: z4.boolean().default(true),
   reminderPreferences: reminderPreferencesSchema.optional(),
-  demoDelayMinutes: z3.number().int().min(1).max(60).optional()
+  demoDelayMinutes: z4.number().int().min(1).max(60).optional()
 });
 function sanitizeOptionalUrl(raw) {
   if (!raw || !raw.trim()) return null;
@@ -9130,14 +9700,14 @@ function mapSubRow(r, nextRem) {
   };
 }
 async function fetchUserSubscriptions(userId) {
-  const subRows = await db.select().from(subscriptions).where(eq7(subscriptions.userId, userId)).orderBy(asc3(subscriptions.nextRenewalDate), desc6(subscriptions.createdAt));
+  const subRows = await db.select().from(subscriptions).where(eq8(subscriptions.userId, userId)).orderBy(asc3(subscriptions.nextRenewalDate), desc7(subscriptions.createdAt));
   if (subRows.length === 0) return [];
   const subIds = subRows.map((s) => s.id);
   const pendingRemRows = await db.select().from(reminders).where(
-    and5(
-      eq7(reminders.userId, userId),
-      inArray2(reminders.subscriptionId, subIds),
-      eq7(reminders.status, "pending")
+    and6(
+      eq8(reminders.userId, userId),
+      inArray3(reminders.subscriptionId, subIds),
+      eq8(reminders.status, "pending")
     )
   ).orderBy(asc3(reminders.scheduledDateTime));
   const nextRemBySub = /* @__PURE__ */ new Map();
@@ -9259,14 +9829,14 @@ app.get("/api/me", requireAuth, async (req, res) => {
     res.status(500).json({ error: msg });
   }
 });
-var updateProfileSchema = z3.object({
-  fullName: z3.string().trim().min(1).max(120).optional(),
-  preferredCurrency: z3.enum(["INR"]).optional(),
-  timezone: z3.string().trim().min(1).max(64).optional(),
-  defaultReminderDays: z3.array(z3.number().int().min(0).max(365)).min(1).max(10).optional(),
+var updateProfileSchema = z4.object({
+  fullName: z4.string().trim().min(1).max(120).optional(),
+  preferredCurrency: z4.enum(["INR"]).optional(),
+  timezone: z4.string().trim().min(1).max(64).optional(),
+  defaultReminderDays: z4.array(z4.number().int().min(0).max(365)).min(1).max(10).optional(),
   defaultReminderTime: timeOnlySchema2.optional(),
-  telegramNotificationsEnabled: z3.boolean().optional(),
-  applyDefaultsToAll: z3.boolean().optional()
+  telegramNotificationsEnabled: z4.boolean().optional(),
+  applyDefaultsToAll: z4.boolean().optional()
 });
 app.patch("/api/me", requireAuth, async (req, res) => {
   try {
@@ -9285,9 +9855,9 @@ app.patch("/api/me", requireAuth, async (req, res) => {
     if (parsed.data.telegramNotificationsEnabled !== void 0) {
       updates.telegramNotificationsEnabled = parsed.data.telegramNotificationsEnabled;
     }
-    const [updatedUser] = await db.update(users).set(updates).where(eq7(users.id, dbUser.id)).returning();
+    const [updatedUser] = await db.update(users).set(updates).where(eq8(users.id, dbUser.id)).returning();
     if (parsed.data.applyDefaultsToAll && updatedUser) {
-      const userSubs = await db.select().from(subscriptions).where(eq7(subscriptions.userId, dbUser.id));
+      const userSubs = await db.select().from(subscriptions).where(eq8(subscriptions.userId, dbUser.id));
       for (const sub of userSubs) {
         const nextPrefs = {
           presetDays: updatedUser.defaultReminderDays,
@@ -9297,7 +9867,7 @@ app.patch("/api/me", requireAuth, async (req, res) => {
           timezone: updatedUser.timezone,
           useCustomTime: false
         };
-        await db.update(subscriptions).set({ reminderPreferences: nextPrefs, updatedAt: /* @__PURE__ */ new Date() }).where(eq7(subscriptions.id, sub.id));
+        await db.update(subscriptions).set({ reminderPreferences: nextPrefs, updatedAt: /* @__PURE__ */ new Date() }).where(eq8(subscriptions.id, sub.id));
         await syncRemindersForSubscription({
           userId: dbUser.id,
           subscriptionId: sub.id,
@@ -9318,7 +9888,7 @@ app.patch("/api/me", requireAuth, async (req, res) => {
 app.delete("/api/me", requireAuth, async (req, res) => {
   try {
     const dbUser = await resolveDbUser(req);
-    await db.delete(users).where(eq7(users.id, dbUser.id));
+    await db.delete(users).where(eq8(users.id, dbUser.id));
     res.json({ ok: true });
   } catch (err) {
     console.error("Delete account error:", err);
@@ -9422,7 +9992,7 @@ app.put("/api/subscriptions/:id", requireAuth, async (req, res) => {
       return;
     }
     const dbUser = await resolveDbUser(req);
-    const [existing] = await db.select().from(subscriptions).where(and5(eq7(subscriptions.id, id), eq7(subscriptions.userId, dbUser.id))).limit(1);
+    const [existing] = await db.select().from(subscriptions).where(and6(eq8(subscriptions.id, id), eq8(subscriptions.userId, dbUser.id))).limit(1);
     if (!existing) {
       res.status(404).json({ error: "Subscription not found." });
       return;
@@ -9447,7 +10017,7 @@ app.put("/api/subscriptions/:id", requireAuth, async (req, res) => {
       remindersEnabled: data.remindersEnabled,
       reminderPreferences: prefs,
       updatedAt: /* @__PURE__ */ new Date()
-    }).where(and5(eq7(subscriptions.id, id), eq7(subscriptions.userId, dbUser.id))).returning();
+    }).where(and6(eq8(subscriptions.id, id), eq8(subscriptions.userId, dbUser.id))).returning();
     await syncRemindersForSubscription({
       userId: dbUser.id,
       subscriptionId: updated.id,
@@ -9475,7 +10045,7 @@ app.delete("/api/subscriptions/:id", requireAuth, async (req, res) => {
       return;
     }
     const dbUser = await resolveDbUser(req);
-    const deleted = await db.delete(subscriptions).where(and5(eq7(subscriptions.id, id), eq7(subscriptions.userId, dbUser.id))).returning({ id: subscriptions.id });
+    const deleted = await db.delete(subscriptions).where(and6(eq8(subscriptions.id, id), eq8(subscriptions.userId, dbUser.id))).returning({ id: subscriptions.id });
     if (!deleted[0]) {
       res.status(404).json({ error: "Subscription not found." });
       return;
@@ -9498,13 +10068,13 @@ app.post("/api/subscriptions/:id/toggle-status", requireAuth, async (req, res) =
       return;
     }
     const dbUser = await resolveDbUser(req);
-    const [existing] = await db.select().from(subscriptions).where(and5(eq7(subscriptions.id, id), eq7(subscriptions.userId, dbUser.id))).limit(1);
+    const [existing] = await db.select().from(subscriptions).where(and6(eq8(subscriptions.id, id), eq8(subscriptions.userId, dbUser.id))).limit(1);
     if (!existing) {
       res.status(404).json({ error: "Subscription not found." });
       return;
     }
     const nextStatus = existing.status === "active" ? "paused" : "active";
-    const [updated] = await db.update(subscriptions).set({ status: nextStatus, updatedAt: /* @__PURE__ */ new Date() }).where(and5(eq7(subscriptions.id, id), eq7(subscriptions.userId, dbUser.id))).returning();
+    const [updated] = await db.update(subscriptions).set({ status: nextStatus, updatedAt: /* @__PURE__ */ new Date() }).where(and6(eq8(subscriptions.id, id), eq8(subscriptions.userId, dbUser.id))).returning();
     await syncRemindersForSubscription({
       userId: dbUser.id,
       subscriptionId: updated.id,
@@ -9531,7 +10101,7 @@ app.post("/api/subscriptions/:id/mark-renewed", requireAuth, async (req, res) =>
       return;
     }
     const dbUser = await resolveDbUser(req);
-    const [existing] = await db.select().from(subscriptions).where(and5(eq7(subscriptions.id, id), eq7(subscriptions.userId, dbUser.id))).limit(1);
+    const [existing] = await db.select().from(subscriptions).where(and6(eq8(subscriptions.id, id), eq8(subscriptions.userId, dbUser.id))).limit(1);
     if (!existing) {
       res.status(404).json({ error: "Subscription not found." });
       return;
@@ -9564,7 +10134,7 @@ app.post("/api/subscriptions/:id/mark-renewed", requireAuth, async (req, res) =>
       paymentDate,
       isDemo: existing.isDemo
     });
-    const [updated] = await db.update(subscriptions).set({ nextRenewalDate: newRenewalDate, updatedAt: /* @__PURE__ */ new Date() }).where(and5(eq7(subscriptions.id, id), eq7(subscriptions.userId, dbUser.id))).returning();
+    const [updated] = await db.update(subscriptions).set({ nextRenewalDate: newRenewalDate, updatedAt: /* @__PURE__ */ new Date() }).where(and6(eq8(subscriptions.id, id), eq8(subscriptions.userId, dbUser.id))).returning();
     await syncRemindersForSubscription({
       userId: dbUser.id,
       subscriptionId: updated.id,
@@ -9606,7 +10176,7 @@ app.get("/api/reminders", requireAuth, async (req, res) => {
       nextRetryAt: reminders.nextRetryAt,
       errorMessage: reminders.errorMessage,
       createdAt: reminders.createdAt
-    }).from(reminders).leftJoin(subscriptions, eq7(reminders.subscriptionId, subscriptions.id)).where(eq7(reminders.userId, dbUser.id)).orderBy(asc3(reminders.scheduledDateTime)).limit(200);
+    }).from(reminders).leftJoin(subscriptions, eq8(reminders.subscriptionId, subscriptions.id)).where(eq8(reminders.userId, dbUser.id)).orderBy(asc3(reminders.scheduledDateTime)).limit(200);
     res.json({
       reminders: rows.map((r) => ({
         ...r,
@@ -9630,7 +10200,7 @@ app.delete("/api/reminders/:id", requireAuth, async (req, res) => {
       return;
     }
     const dbUser = await resolveDbUser(req);
-    await db.delete(reminders).where(and5(eq7(reminders.id, id), eq7(reminders.userId, dbUser.id)));
+    await db.delete(reminders).where(and6(eq8(reminders.id, id), eq8(reminders.userId, dbUser.id)));
     res.json({ ok: true });
   } catch (err) {
     console.error("Delete reminder error:", err);
@@ -9640,7 +10210,7 @@ app.delete("/api/reminders/:id", requireAuth, async (req, res) => {
 app.get("/api/notifications", requireAuth, async (req, res) => {
   try {
     const dbUser = await resolveDbUser(req);
-    const rows = await db.select().from(notificationHistory).where(eq7(notificationHistory.userId, dbUser.id)).orderBy(desc6(notificationHistory.sentAt)).limit(150);
+    const rows = await db.select().from(notificationHistory).where(eq8(notificationHistory.userId, dbUser.id)).orderBy(desc7(notificationHistory.sentAt)).limit(150);
     res.json({
       notifications: rows.map((n) => ({
         ...n,
@@ -9655,7 +10225,7 @@ app.get("/api/notifications", requireAuth, async (req, res) => {
 app.get("/api/payments", requireAuth, async (req, res) => {
   try {
     const dbUser = await resolveDbUser(req);
-    const rows = await db.select().from(paymentHistory).where(eq7(paymentHistory.userId, dbUser.id)).orderBy(desc6(paymentHistory.createdAt)).limit(150);
+    const rows = await db.select().from(paymentHistory).where(eq8(paymentHistory.userId, dbUser.id)).orderBy(desc7(paymentHistory.createdAt)).limit(150);
     res.json({
       payments: rows.map((p) => ({
         ...p,
@@ -9677,7 +10247,7 @@ app.get("/api/telegram/status", requireAuth, async (req, res) => {
     await syncTelegramRuntimeState();
     const refreshedCfg = getTelegramEnvConfig();
     const runtime = getTelegramRuntimeState();
-    const [conn] = await db.select().from(telegramConnections).where(and5(eq7(telegramConnections.userId, dbUser.id), eq7(telegramConnections.connectionStatus, "connected"))).limit(1);
+    const [conn] = await db.select().from(telegramConnections).where(and6(eq8(telegramConnections.userId, dbUser.id), eq8(telegramConnections.connectionStatus, "connected"))).limit(1);
     res.json({
       status: {
         botConfigured: refreshedCfg.isConfigured,
@@ -9701,8 +10271,8 @@ app.get("/api/telegram/status", requireAuth, async (req, res) => {
 });
 app.post("/api/telegram/setup-webhook", requireAuth, async (req, res) => {
   try {
-    const bodySchema = z3.object({
-      baseUrl: z3.string().trim().max(300).optional()
+    const bodySchema = z4.object({
+      baseUrl: z4.string().trim().max(300).optional()
     });
     const parsed = bodySchema.safeParse(req.body ?? {});
     const targetUrl = parsed.success && parsed.data.baseUrl || resolveRequestBaseUrl(req) || void 0;
@@ -9860,9 +10430,9 @@ app.post("/api/demo/clear", requireAuth, async (req, res) => {
 });
 app.post("/api/demo/schedule-reminder", requireAuth, async (req, res) => {
   try {
-    const schema = z3.object({
-      subscriptionId: z3.number().int().positive(),
-      delayMinutes: z3.number().int().min(1).max(60)
+    const schema = z4.object({
+      subscriptionId: z4.number().int().positive(),
+      delayMinutes: z4.number().int().min(1).max(60)
     });
     const parsed = schema.safeParse(req.body);
     if (!parsed.success) {
@@ -9870,7 +10440,7 @@ app.post("/api/demo/schedule-reminder", requireAuth, async (req, res) => {
       return;
     }
     const dbUser = await resolveDbUser(req);
-    const [sub] = await db.select().from(subscriptions).where(and5(eq7(subscriptions.id, parsed.data.subscriptionId), eq7(subscriptions.userId, dbUser.id))).limit(1);
+    const [sub] = await db.select().from(subscriptions).where(and6(eq8(subscriptions.id, parsed.data.subscriptionId), eq8(subscriptions.userId, dbUser.id))).limit(1);
     if (!sub) {
       res.status(404).json({ error: "Subscription not found." });
       return;
@@ -9908,8 +10478,8 @@ app.post("/api/demo/schedule-reminder", requireAuth, async (req, res) => {
 });
 app.post("/api/demo/send-instant", requireAuth, async (req, res) => {
   try {
-    const schema = z3.object({
-      subscriptionId: z3.number().int().positive()
+    const schema = z4.object({
+      subscriptionId: z4.number().int().positive()
     });
     const parsed = schema.safeParse(req.body);
     if (!parsed.success) {
@@ -9917,12 +10487,12 @@ app.post("/api/demo/send-instant", requireAuth, async (req, res) => {
       return;
     }
     const dbUser = await resolveDbUser(req);
-    const [conn] = await db.select().from(telegramConnections).where(and5(eq7(telegramConnections.userId, dbUser.id), eq7(telegramConnections.connectionStatus, "connected"))).limit(1);
+    const [conn] = await db.select().from(telegramConnections).where(and6(eq8(telegramConnections.userId, dbUser.id), eq8(telegramConnections.connectionStatus, "connected"))).limit(1);
     if (!conn) {
       res.status(400).json({ error: "Connect your Telegram account first to send a real instant reminder." });
       return;
     }
-    const [sub] = await db.select().from(subscriptions).where(and5(eq7(subscriptions.id, parsed.data.subscriptionId), eq7(subscriptions.userId, dbUser.id))).limit(1);
+    const [sub] = await db.select().from(subscriptions).where(and6(eq8(subscriptions.id, parsed.data.subscriptionId), eq8(subscriptions.userId, dbUser.id))).limit(1);
     if (!sub) {
       res.status(404).json({ error: "Subscription not found." });
       return;
@@ -9990,8 +10560,8 @@ app.get("/api/ai/insights", requireAuth, async (req, res) => {
 });
 app.post("/api/ai/ask", requireAuth, async (req, res) => {
   try {
-    const schema = z3.object({
-      question: z3.string().trim().min(2).max(500)
+    const schema = z4.object({
+      question: z4.string().trim().min(2).max(500)
     });
     const parsed = schema.safeParse(req.body);
     if (!parsed.success) {
@@ -10000,7 +10570,7 @@ app.post("/api/ai/ask", requireAuth, async (req, res) => {
     }
     const dbUser = await resolveDbUser(req);
     const items = await fetchUserSubscriptions(dbUser.id);
-    const payRows = await db.select().from(paymentHistory).where(eq7(paymentHistory.userId, dbUser.id)).orderBy(desc6(paymentHistory.createdAt)).limit(100);
+    const payRows = await db.select().from(paymentHistory).where(eq8(paymentHistory.userId, dbUser.id)).orderBy(desc7(paymentHistory.createdAt)).limit(100);
     const payments = payRows.map((p) => ({
       ...p,
       createdAt: p.createdAt.toISOString()
@@ -10063,6 +10633,7 @@ app.get("/api/export/csv", requireAuth, async (req, res) => {
   }
 });
 registerExpenseRoutes(app);
+registerSplitRoutes(app);
 registerAdminRoutes(app);
 app.use((err, _req, res, _next) => {
   console.error("Unhandled API error:", err);

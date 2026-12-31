@@ -32,6 +32,8 @@ import {
   Command,
   MoreHorizontal,
   ShieldCheck,
+  Users,
+  Upload,
 } from 'lucide-react';
 import { auth, authFetch, logOut } from './lib/firebase.ts';
 import { isOwnerAdminEmail } from './shared/admin.ts';
@@ -45,10 +47,12 @@ import type {
   ExpenseDashboardSummary,
   ExpenseItem,
   ExpenseNotificationPrefs,
+  ExpenseSplitItem,
   NotificationHistoryItem,
   PaymentHistoryItem,
   RecurringExpenseItem,
   ReminderRecord,
+  SplitsSummary,
   SubscriptionItem,
   TelegramConfigStatus,
   UserProfile,
@@ -75,8 +79,11 @@ import { AiAssistantView } from './views/AiAssistantView.tsx';
 import { SettingsView } from './views/SettingsView.tsx';
 import { ExpenseModal, type ExpenseSubmitPayload } from './components/ExpenseModal.tsx';
 import { AffordabilityModal } from './components/AffordabilityModal.tsx';
+import { ImportExpensesModal } from './components/ImportExpensesModal.tsx';
+import { BillSplitModal, type CreateSplitPayload } from './components/BillSplitModal.tsx';
 import { ExpenseDashboardView } from './views/ExpenseDashboardView.tsx';
 import { ExpensesView } from './views/ExpensesView.tsx';
+import { SplitsView } from './views/SplitsView.tsx';
 import { BudgetPlannerView } from './views/BudgetPlannerView.tsx';
 import { ExpenseAnalyticsView } from './views/ExpenseAnalyticsView.tsx';
 import { SmartAlertsView } from './views/SmartAlertsView.tsx';
@@ -129,6 +136,7 @@ async function parseJsonResponse<T>(res: Response): Promise<T> {
 type NavTab =
   | 'exp-dashboard'
   | 'exp-list'
+  | 'exp-splits'
   | 'exp-budget'
   | 'exp-analytics'
   | 'exp-alerts'
@@ -147,6 +155,7 @@ type NavTab =
 const EXPENSE_SIDEBAR_ITEMS: Array<{ id: NavTab; label: string; shortLabel: string; icon: React.ComponentType<{ className?: string }> }> = [
   { id: 'exp-dashboard', label: 'Expense Overview', shortLabel: 'Overview', icon: Wallet },
   { id: 'exp-list', label: 'Expenses', shortLabel: 'Logs', icon: Receipt },
+  { id: 'exp-splits', label: 'Split Tracker', shortLabel: 'Splits', icon: Users },
   { id: 'exp-budget', label: 'Budget Planner', shortLabel: 'Budget', icon: PiggyBank },
   { id: 'exp-analytics', label: 'Expense Analytics', shortLabel: 'Charts', icon: PieChartIcon },
   { id: 'exp-alerts', label: 'Smart Alerts', shortLabel: 'Alerts', icon: BellRing },
@@ -222,6 +231,14 @@ const EMPTY_SUMMARY: DashboardSummary = {
   currency: 'INR',
 };
 
+const EMPTY_SPLITS_SUMMARY: SplitsSummary = {
+  totalOwedToYouPaise: 0,
+  totalYouOwePaise: 0,
+  netBalancePaise: 0,
+  openSplitsCount: 0,
+  openParticipantsCount: 0,
+};
+
 export default function App() {
   const [darkMode, setDarkMode] = useState<boolean>(() => {
     try {
@@ -273,6 +290,11 @@ export default function App() {
   const [expenseSummary, setExpenseSummary] = useState<ExpenseDashboardSummary>(EMPTY_EXPENSE_SUMMARY);
   const [expenseAlertHistory, setExpenseAlertHistory] = useState<ExpenseAlertHistoryItem[]>([]);
 
+  // Split Tracker state
+  const [splitsList, setSplitsList] = useState<ExpenseSplitItem[]>([]);
+  const [splitsSummary, setSplitsSummary] = useState<SplitsSummary>(EMPTY_SPLITS_SUMMARY);
+  const [userUpiId, setUserUpiId] = useState<string | null>(null);
+
   // Modal & action state
   const [subModalOpen, setSubModalOpen] = useState(false);
   const [editingSub, setEditingSub] = useState<SubscriptionItem | null>(null);
@@ -286,6 +308,9 @@ export default function App() {
   const [expInitialDraft, setExpInitialDraft] = useState<{ title?: string; amountPaise?: number; category?: string } | null>(null);
   const [savingExp, setSavingExp] = useState(false);
   const [affordModalOpen, setAffordModalOpen] = useState(false);
+  const [importModalOpen, setImportModalOpen] = useState(false);
+  const [splitModalOpen, setSplitModalOpen] = useState(false);
+  const [savingSplit, setSavingSplit] = useState(false);
   const [fabOpen, setFabOpen] = useState(false);
   const [mobileMenuOpen, setMobileMenuOpen] = useState(false);
   const [mobileAddOpen, setMobileAddOpen] = useState(false);
@@ -421,6 +446,9 @@ export default function App() {
         setPayments([]);
         setTelegramStatus(null);
         setAiInsights([]);
+        setSplitsList([]);
+        setSplitsSummary(EMPTY_SPLITS_SUMMARY);
+        setUserUpiId(null);
         setDataError(null);
       }
     });
@@ -443,7 +471,7 @@ export default function App() {
     setLoadingData(true);
     setDataError(null);
     try {
-      const [meRes, subsRes, remRes, notifRes, payRes, tgRes, aiRes, expRes] = await Promise.all([
+      const [meRes, subsRes, remRes, notifRes, payRes, tgRes, aiRes, expRes, splitRes] = await Promise.all([
         authFetch('/api/me'),
         authFetch('/api/subscriptions'),
         authFetch('/api/reminders'),
@@ -452,6 +480,7 @@ export default function App() {
         authFetch('/api/telegram/status'),
         authFetch('/api/ai/insights'),
         authFetch('/api/expenses/overview'),
+        authFetch('/api/splits'),
       ]);
 
       if (!meRes.ok) {
@@ -459,7 +488,7 @@ export default function App() {
         throw new Error(errBody.error || 'Failed to load account.');
       }
 
-      const [meData, subsData, remData, notifData, payData, tgData, aiData, expData] = await Promise.all([
+      const [meData, subsData, remData, notifData, payData, tgData, aiData, expData, splitData] = await Promise.all([
         meRes.json(),
         subsRes.ok ? subsRes.json() : { subscriptions: [], summary: EMPTY_SUMMARY },
         remRes.ok ? remRes.json() : { reminders: [] },
@@ -468,6 +497,7 @@ export default function App() {
         tgRes.ok ? tgRes.json() : { status: null },
         aiRes.ok ? aiRes.json() : { insights: [] },
         expRes.ok ? expRes.json() : null,
+        splitRes.ok ? splitRes.json() : null,
       ]);
 
       setProfile(meData.profile);
@@ -486,6 +516,13 @@ export default function App() {
       setTelegramStatus(tgData.status ?? null);
       setAiInsights(aiData.insights ?? []);
       if (expData) applyExpenseOverview(expData);
+      if (splitData) {
+        setSplitsList((splitData.splits as ExpenseSplitItem[]) ?? []);
+        setSplitsSummary((splitData.summary as SplitsSummary) ?? EMPTY_SPLITS_SUMMARY);
+        setUserUpiId((splitData.upiId as string | null) ?? meData.profile?.upiId ?? null);
+      } else {
+        setUserUpiId(meData.profile?.upiId ?? null);
+      }
     } catch (err) {
       const msg = err instanceof Error ? err.message : 'Unable to connect to YaadRakho backend.';
       setDataError(msg);
@@ -507,7 +544,7 @@ export default function App() {
   const refreshLight = useCallback(async () => {
     if (!auth.currentUser) return;
     try {
-      const [subsRes, remRes, notifRes, payRes, tgRes, aiRes, expRes] = await Promise.all([
+      const [subsRes, remRes, notifRes, payRes, tgRes, aiRes, expRes, splitRes] = await Promise.all([
         authFetch('/api/subscriptions'),
         authFetch('/api/reminders'),
         authFetch('/api/notifications'),
@@ -515,6 +552,7 @@ export default function App() {
         authFetch('/api/telegram/status'),
         authFetch('/api/ai/insights'),
         authFetch('/api/expenses/overview'),
+        authFetch('/api/splits'),
       ]);
       if (subsRes.ok) {
         const d = await subsRes.json();
@@ -544,6 +582,12 @@ export default function App() {
       if (expRes.ok) {
         const d = await expRes.json();
         applyExpenseOverview(d);
+      }
+      if (splitRes.ok) {
+        const d = await splitRes.json();
+        setSplitsList((d.splits as ExpenseSplitItem[]) ?? []);
+        setSplitsSummary((d.summary as SplitsSummary) ?? EMPTY_SPLITS_SUMMARY);
+        if (d.upiId !== undefined) setUserUpiId(d.upiId as string | null);
       }
     } catch {
       // Non-fatal background refresh
@@ -1262,6 +1306,111 @@ export default function App() {
     pushToast('Expense demo data cleared', 'info');
   };
 
+  // Split Tracker Handlers
+  const handleCreateSplit = async (payload: CreateSplitPayload) => {
+    setSavingSplit(true);
+    try {
+      const res = await authFetch('/api/splits', {
+        method: 'POST',
+        body: JSON.stringify(payload),
+      });
+      const data = await parseJsonResponse<{
+        error?: string;
+        splits?: ExpenseSplitItem[];
+        summary?: SplitsSummary;
+        expenseLogged?: boolean;
+      }>(res);
+      if (!res.ok) throw new Error(data.error || 'Could not save bill split.');
+      if (data.splits) setSplitsList(data.splits);
+      if (data.summary) setSplitsSummary(data.summary);
+      await refreshLight();
+      playSound('softPop');
+      HAPTIC.success();
+      pushToast(
+        'Bill split saved',
+        'success',
+        data.expenseLogged
+          ? 'Saved to Split Tracker and logged your share in Expenses.'
+          : 'Saved to Split Tracker.',
+      );
+      setActiveTab('exp-splits');
+    } finally {
+      setSavingSplit(false);
+    }
+  };
+
+  const handleSaveUpiId = async (upiId: string | null) => {
+    const res = await authFetch('/api/splits/upi-id', {
+      method: 'PATCH',
+      body: JSON.stringify({ upiId }),
+    });
+    const data = await parseJsonResponse<{ error?: string; upiId?: string | null }>(res);
+    if (!res.ok) {
+      pushToast('Could not save UPI ID', 'error', data.error);
+      return;
+    }
+    setUserUpiId(data.upiId ?? null);
+    pushToast(data.upiId ? 'UPI ID saved' : 'UPI ID cleared', 'success');
+  };
+
+  const handleSettleParticipant = async (splitId: number, participantId: number) => {
+    const res = await authFetch(`/api/splits/${splitId}/participants/${participantId}/settle`, {
+      method: 'POST',
+    });
+    const data = await parseJsonResponse<{
+      error?: string;
+      splits?: ExpenseSplitItem[];
+      summary?: SplitsSummary;
+    }>(res);
+    if (!res.ok) {
+      pushToast('Update failed', 'error', data.error);
+      return;
+    }
+    if (data.splits) setSplitsList(data.splits);
+    if (data.summary) setSplitsSummary(data.summary);
+    playSound('successChime');
+    pushToast('Split balance updated', 'success');
+  };
+
+  const handleRemindParticipant = async (splitId: number, participantId: number) => {
+    const res = await authFetch(`/api/splits/${splitId}/participants/${participantId}/remind`, {
+      method: 'POST',
+    });
+    const data = await parseJsonResponse<{
+      error?: string;
+      splits?: ExpenseSplitItem[];
+      summary?: SplitsSummary;
+    }>(res);
+    if (!res.ok) {
+      pushToast('Telegram reminder failed', 'error', data.error);
+      return;
+    }
+    if (data.splits) setSplitsList(data.splits);
+    if (data.summary) setSplitsSummary(data.summary);
+    pushToast('Split reminder sent to Telegram', 'success', 'Forwardable message & UPI pay link delivered.');
+  };
+
+  const handleDeleteSplit = (split: ExpenseSplitItem) => {
+    setConfirmState({
+      open: true,
+      title: `Delete "${split.title}" split?`,
+      description: 'This removes the bill split and all participant balances from Split Tracker.',
+      confirmLabel: 'Delete',
+      action: async () => {
+        const res = await authFetch(`/api/splits/${split.id}`, { method: 'DELETE' });
+        const data = await parseJsonResponse<{
+          error?: string;
+          splits?: ExpenseSplitItem[];
+          summary?: SplitsSummary;
+        }>(res);
+        if (!res.ok) throw new Error(data.error || 'Failed to delete split.');
+        if (data.splits) setSplitsList(data.splits);
+        if (data.summary) setSplitsSummary(data.summary);
+        pushToast(`Deleted "${split.title}" split`, 'info');
+      },
+    });
+  };
+
   const handleLogout = async () => {
     await logOut();
     setActiveTab('dashboard');
@@ -1698,6 +1847,9 @@ export default function App() {
               telegramStatus={telegramStatus}
               darkMode={darkMode}
               onAddExpense={() => openAddExpenseModal()}
+              onOpenImport={() => setImportModalOpen(true)}
+              onOpenNewSplit={() => setSplitModalOpen(true)}
+              openSplitsCount={splitsSummary.openSplitsCount}
               onCheckAffordability={() => setAffordModalOpen(true)}
               onNavigate={(tab) => setActiveTab(tab as NavTab)}
               onSetupDemo={() => void handleSetupExpenseDemo()}
@@ -1712,6 +1864,7 @@ export default function App() {
               budget={budgetConfig}
               timezone={effectiveProfile.timezone}
               onAddExpense={() => openAddExpenseModal()}
+              onOpenImport={() => setImportModalOpen(true)}
               onEditExpense={(item) => {
                 setEditingExp(item);
                 setExpInitialDraft(null);
@@ -1721,6 +1874,21 @@ export default function App() {
               onExportCsv={(p, s, e) => void handleExportExpensesCsv(p, s, e)}
               onMarkRecurringPaid={(r) => void handleMarkRecurringPaid(r)}
               onDeleteRecurring={(r) => void handleDeleteRecurring(r)}
+            />
+          ) : activeTab === 'exp-splits' ? (
+            <SplitsView
+              splits={splitsList}
+              summary={splitsSummary}
+              userUpiId={userUpiId}
+              userName={effectiveProfile.fullName}
+              telegramStatus={telegramStatus}
+              onNewSplit={() => setSplitModalOpen(true)}
+              onSaveUpiId={handleSaveUpiId}
+              onSettleParticipant={handleSettleParticipant}
+              onRemindParticipant={handleRemindParticipant}
+              onDeleteSplit={handleDeleteSplit}
+              onNavigateTelegram={() => setActiveTab('telegram')}
+              onNotify={pushToast}
             />
           ) : activeTab === 'exp-budget' ? (
             <BudgetPlannerView
@@ -2028,6 +2196,7 @@ export default function App() {
         open={mobileAddOpen}
         onClose={() => setMobileAddOpen(false)}
         onAddExpense={() => openAddExpenseModal()}
+        onImportExpenses={() => setImportModalOpen(true)}
         onAddSubscription={() => openAddModal()}
         onOpenAffordability={() => setAffordModalOpen(true)}
         onOpenAllFeatures={() => setMobileMenuOpen(true)}
@@ -2047,6 +2216,28 @@ export default function App() {
             >
               <Receipt className="w-4 h-4 text-blue-600" />
               Add Expense
+            </button>
+            <button
+              type="button"
+              onClick={() => {
+                setFabOpen(false);
+                setImportModalOpen(true);
+              }}
+              className="flex items-center gap-2 px-4 py-2 rounded-xl bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-700 shadow-lg text-xs font-semibold text-slate-800 dark:text-slate-100 hover:bg-blue-50 dark:hover:bg-slate-800"
+            >
+              <Upload className="w-4 h-4 text-sky-600" />
+              Import SMS / CSV
+            </button>
+            <button
+              type="button"
+              onClick={() => {
+                setFabOpen(false);
+                setSplitModalOpen(true);
+              }}
+              className="flex items-center gap-2 px-4 py-2 rounded-xl bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-700 shadow-lg text-xs font-semibold text-slate-800 dark:text-slate-100 hover:bg-blue-50 dark:hover:bg-slate-800"
+            >
+              <Users className="w-4 h-4 text-violet-600" />
+              Split a Bill
             </button>
             <button
               type="button"
@@ -2133,6 +2324,26 @@ export default function App() {
         onAddAsExpense={(draft) => openAddExpenseModal(draft)}
       />
 
+      <ImportExpensesModal
+        open={importModalOpen}
+        onClose={() => setImportModalOpen(false)}
+        existingExpenses={expensesList}
+        timezone={effectiveProfile.timezone}
+        onImported={async () => {
+          await refreshLight();
+          playSound('coinDrop');
+        }}
+        onNotify={pushToast}
+      />
+
+      <BillSplitModal
+        open={splitModalOpen}
+        onClose={() => setSplitModalOpen(false)}
+        onCreateSplit={handleCreateSplit}
+        saving={savingSplit}
+        timezone={effectiveProfile.timezone}
+      />
+
       <ConfirmDialog
         open={confirmState.open}
         title={confirmState.title}
@@ -2156,6 +2367,8 @@ export default function App() {
         onClose={() => setPaletteOpen(false)}
         items={[
           { id: 'act-add-exp', label: 'Add New Expense', group: 'Quick Action', shortcut: 'E', onSelect: () => openAddExpenseModal() },
+          { id: 'act-import-exp', label: 'Import UPI SMS / Bank CSV', group: 'Quick Action', onSelect: () => setImportModalOpen(true) },
+          { id: 'act-new-split', label: 'Split a Bill & Track Balance', group: 'Quick Action', onSelect: () => setSplitModalOpen(true) },
           { id: 'act-add-sub', label: 'Add New Subscription', group: 'Quick Action', shortcut: 'S', onSelect: () => openAddModal() },
           { id: 'act-afford', label: 'Can I Afford It?', group: 'Quick Action', onSelect: () => setAffordModalOpen(true) },
           { id: 'act-privacy', label: privacyBlur ? 'Disable Privacy Blur' : 'Enable Privacy Blur', group: 'Quick Action', shortcut: 'P', onSelect: () => setPrivacyBlur((v) => !v) },

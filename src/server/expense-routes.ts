@@ -24,6 +24,7 @@ import {
   evaluateAndSendBudgetAlerts,
   fetchUserExpenseContext,
   generateExpensesCsv,
+  getCurrentTimeInTimezone,
   getOrCreateExpensePrefs,
   resetExpenseDemoData,
   setupExpenseHackathonDemo,
@@ -645,6 +646,69 @@ export function registerExpenseRoutes(app: Express) {
     } catch (err) {
       console.error('POST /api/expenses/assistant/ask error:', err);
       res.status(500).json({ error: 'Failed to answer question.' });
+    }
+  });
+
+  app.post('/api/expenses/import-commit', requireAuth, async (req: AuthRequest, res) => {
+    try {
+      const importItemSchema = z.object({
+        title: z.string().trim().min(1, 'Expense title is required').max(120),
+        amountPaise: z.number().int().min(100, 'Amount must be at least ₹1').max(1_000_000_000),
+        category: z.string().trim().min(1).max(60).default('Other'),
+        paymentMethod: paymentMethodSchema.default('UPI'),
+        merchantName: z.string().trim().max(120).nullable().optional(),
+        expenseDate: dateOnlySchema,
+        notes: z.string().trim().max(500).nullable().optional(),
+      });
+
+      const parsed = z
+        .object({
+          rows: z.array(importItemSchema).min(1, 'Select at least one transaction to import').max(100),
+        })
+        .safeParse(req.body);
+
+      if (!parsed.success) {
+        res.status(400).json({ error: parsed.error.issues[0]?.message || 'Invalid import rows.' });
+        return;
+      }
+
+      const user = await resolveUser(req);
+      const tz = user.timezone || DEFAULT_TIMEZONE;
+      const currency = user.preferredCurrency || 'INR';
+      const currentTime = getCurrentTimeInTimezone(tz);
+
+      await db.insert(expenses).values(
+        parsed.data.rows.map((r) => ({
+          userId: user.id,
+          title: r.title,
+          amountPaise: r.amountPaise,
+          currency,
+          category: r.category,
+          paymentMethod: r.paymentMethod,
+          merchantName: r.merchantName ?? null,
+          expenseDate: r.expenseDate,
+          expenseTime: currentTime,
+          notes: r.notes ?? null,
+          expenseType: r.category === 'Subscriptions' ? 'subscription' : 'variable',
+          source: 'import',
+          isDemo: false,
+        })),
+      );
+
+      void evaluateAndSendBudgetAlerts(user.id, {
+        triggerCategory: parsed.data.rows[0]?.category,
+      });
+
+      const ctx = await fetchUserExpenseContext(user.id);
+      res.status(201).json({
+        ok: true,
+        importedCount: parsed.data.rows.length,
+        expenses: ctx.expenses,
+        summary: ctx.summary,
+      });
+    } catch (err) {
+      console.error('POST /api/expenses/import-commit error:', err);
+      res.status(500).json({ error: 'Failed to import expenses.' });
     }
   });
 

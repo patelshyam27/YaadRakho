@@ -24,6 +24,7 @@ export const users = pgTable('users', {
   defaultReminderTime: text('default_reminder_time').notNull().default('09:00'),
   telegramConnected: boolean('telegram_connected').notNull().default(false),
   telegramNotificationsEnabled: boolean('telegram_notifications_enabled').notNull().default(true),
+  upiId: text('upi_id'),
   createdAt: timestamp('created_at', { withTimezone: true }).defaultNow().notNull(),
   updatedAt: timestamp('updated_at', { withTimezone: true }).defaultNow().notNull(),
 });
@@ -349,6 +350,57 @@ export const expenseAlertHistory = pgTable(
   (table) => [
     index('expense_alert_history_user_id_idx').on(table.userId),
     index('expense_alert_history_sent_at_idx').on(table.sentAt),
+  ],
+);
+
+export const expenseSplits = pgTable(
+  'expense_splits',
+  {
+    id: serial('id').primaryKey(),
+    userId: integer('user_id')
+      .references(() => users.id, { onDelete: 'cascade' })
+      .notNull(),
+    title: text('title').notNull(),
+    category: text('category').notNull().default('Food & Dining'),
+    totalAmountPaise: integer('total_amount_paise').notNull(),
+    mySharePaise: integer('my_share_paise').notNull(),
+    paidByMe: boolean('paid_by_me').notNull().default(true),
+    splitDate: text('split_date').notNull(), // YYYY-MM-DD
+    notes: text('notes'),
+    expenseId: integer('expense_id').references(() => expenses.id, {
+      onDelete: 'set null',
+    }),
+    status: text('status').notNull().default('open'), // open | settled
+    createdAt: timestamp('created_at', { withTimezone: true }).defaultNow().notNull(),
+    updatedAt: timestamp('updated_at', { withTimezone: true }).defaultNow().notNull(),
+  },
+  (table) => [
+    index('expense_splits_user_id_idx').on(table.userId),
+    index('expense_splits_status_idx').on(table.userId, table.status),
+  ],
+);
+
+export const splitParticipants = pgTable(
+  'split_participants',
+  {
+    id: serial('id').primaryKey(),
+    splitId: integer('split_id')
+      .references(() => expenseSplits.id, { onDelete: 'cascade' })
+      .notNull(),
+    userId: integer('user_id')
+      .references(() => users.id, { onDelete: 'cascade' })
+      .notNull(),
+    friendName: text('friend_name').notNull(),
+    friendUpiId: text('friend_upi_id'),
+    sharePaise: integer('share_paise').notNull(),
+    status: text('status').notNull().default('pending'), // pending | settled
+    settledAt: timestamp('settled_at', { withTimezone: true }),
+    lastRemindedAt: timestamp('last_reminded_at', { withTimezone: true }),
+    createdAt: timestamp('created_at', { withTimezone: true }).defaultNow().notNull(),
+  },
+  (table) => [
+    index('split_participants_split_id_idx').on(table.splitId),
+    index('split_participants_user_id_idx').on(table.userId),
   ],
 );
 

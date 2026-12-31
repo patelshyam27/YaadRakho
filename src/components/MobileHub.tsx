@@ -28,6 +28,8 @@ import {
   Moon,
   Sun,
   Volume2,
+  Users,
+  Upload,
 } from 'lucide-react';
 import { YaadRakhoWordmark } from './BrandMark.tsx';
 import { PWAInstallButton } from './PWAInstall.tsx';
@@ -70,6 +72,13 @@ const EXPENSE_HUB_ITEMS: HubItem[] = [
     desc: 'Daily logs, search & CSV',
     icon: Receipt,
     tint: 'bg-indigo-50 text-indigo-600 dark:bg-indigo-950/60 dark:text-indigo-400',
+  },
+  {
+    id: 'exp-splits',
+    title: 'Split Tracker',
+    desc: 'Friends owed & UPI settle',
+    icon: Users,
+    tint: 'bg-sky-50 text-sky-600 dark:bg-sky-950/60 dark:text-sky-400',
   },
   {
     id: 'exp-budget',
@@ -459,6 +468,7 @@ export function MobileQuickAddSheet({
   open,
   onClose,
   onAddExpense,
+  onImportExpenses,
   onAddSubscription,
   onOpenAffordability,
   onOpenAllFeatures,
@@ -466,6 +476,7 @@ export function MobileQuickAddSheet({
   open: boolean;
   onClose: () => void;
   onAddExpense: () => void;
+  onImportExpenses?: () => void;
   onAddSubscription: () => void;
   onOpenAffordability: () => void;
   onOpenAllFeatures: () => void;
@@ -528,6 +539,28 @@ export function MobileQuickAddSheet({
               </div>
               <ChevronRight className="w-4 h-4 text-blue-600 shrink-0" />
             </button>
+
+            {onImportExpenses && (
+              <button
+                type="button"
+                onClick={() => {
+                  onClose();
+                  onImportExpenses();
+                }}
+                className="interactive-press w-full flex items-center gap-3.5 rounded-2xl bg-indigo-50 dark:bg-indigo-950/40 border border-indigo-200/80 dark:border-indigo-800/70 p-3.5 text-left"
+              >
+                <div className="w-10 h-10 rounded-xl bg-indigo-600 text-white flex items-center justify-center shrink-0">
+                  <Upload className="w-5 h-5" />
+                </div>
+                <div className="flex-1 min-w-0">
+                  <p className="text-sm font-bold text-slate-900 dark:text-white">Import UPI SMS / CSV</p>
+                  <p className="text-[11px] text-slate-600 dark:text-slate-400">
+                    Bulk-import bank SMS alerts or CSV statement rows
+                  </p>
+                </div>
+                <ChevronRight className="w-4 h-4 text-indigo-600 shrink-0" />
+              </button>
+            )}
 
             <button
               type="button"
