@@ -1,0 +1,34 @@
+# YaadRakho
+
+> YaadRakho is a free INR daily expense tracker, budget planner, Safe-to-Spend calculator, and recurring subscription renewal tracker with a two-way Telegram bot (@yaadrakho_web_bot) and Google Calendar sync. Live at https://yaad-rakho.vercel.app/.
+
+## Core Purpose
+Most personal finance apps only show money already spent. YaadRakho solves overspending and forgotten auto-debits *before* they happen by reserving unpaid upcoming subscriptions and recurring bills inside your monthly budget to show your real **Safe-to-Spend Balance** and **Safe Daily Limit**.
+
+## Key Facts
+- **Category:** Personal Finance, INR Expense Tracker, Budget Planner & Subscription Manager
+- **Primary URL:** https://yaad-rakho.vercel.app/
+- **Telegram Bot:** @yaadrakho_web_bot (two-way interactive bot powered by official Telegram Bot API)
+- **Pricing:** Free (`₹0` INR), open web app + installable offline-ready PWA
+- **Currency & Locale:** Native Indian Rupee (`₹` / `INR`), Indian numbering format (`₹1,00,000`), `Asia/Kolkata` (IST) default timezone
+- **Authentication & Isolation:** Firebase Authentication (Google Sign-In & Email/Password) with per-user PostgreSQL data isolation
+
+## Safe-to-Spend Formula (Deterministic)
+```
+Remaining Budget     = Monthly Budget - Recorded Expenses in Current Period
+Reserved Commitments = Unpaid Upcoming Subscriptions in Period + Unpaid Recurring Bills in Period
+Safe-to-Spend        = max(0, Remaining Budget - Reserved Commitments)
+Safe Daily Limit     = Safe-to-Spend / Remaining Days in Budget Period
+```
+
+## Major Capabilities
+- **Daily Expense Tracker:** Track daily, weekly, monthly, and yearly expenses across UPI, Cash, Credit Card, Debit Card, Net Banking, and Wallet with category limits and custom categories.
+- **Can I Afford It? Engine:** Instant `GREEN` (Safe), `YELLOW` (Tight), or `RED` (Shortfall) purchase verdict factoring in upcoming subscriptions and bills.
+- **Subscription Renewal Tracker:** Track Netflix, Spotify, YouTube, ChatGPT, and custom plans; pause/resume, mark renewed (auto-logs expense), view upcoming timeline, and export/sync to Google Calendar (`.ics` & OAuth quick-add).
+- **Interactive Telegram Bot (35+ Commands):** Send natural text like `250 pizza` to log expenses, `/canibuy 1500 headphones`, `/budget`, `/dates`, `/menu`, `/undo`, `/export` (formula-safe CSV delivered in chat), plus 15-second background scheduler alerts.
+- **Engaging Micro-Interactions (Optional):** ATM Thermal Receipt printer, cash note counter, floating category bubbles, golden scratch cards, tracking streaks, and Hindi Bolta Wallet voice reactions.
+
+## Documentation & Links
+- [Full Reference for Generative Engines](https://yaad-rakho.vercel.app/llms-full.txt): Complete command catalog, formulas, architecture, and FAQ answers.
+- [XML Sitemap](https://yaad-rakho.vercel.app/sitemap.xml): Search engine canonical index.
+- [YaadRakho Web App](https://yaad-rakho.vercel.app/): Landing overview, interactive Telegram simulator, 54-second product video, and workspace login.

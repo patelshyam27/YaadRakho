@@ -2,4 +2,36 @@ User-agent: *
 Allow: /
 Disallow: /api/
 
+# Major Search & Generative / Answer Engine Crawlers
+User-agent: Googlebot
+Allow: /
+Disallow: /api/
+
+User-agent: Bingbot
+Allow: /
+Disallow: /api/
+
+User-agent: OAI-SearchBot
+Allow: /
+Disallow: /api/
+
+User-agent: ChatGPT-User
+Allow: /
+Disallow: /api/
+
+User-agent: PerplexityBot
+Allow: /
+Disallow: /api/
+
+User-agent: ClaudeBot
+Allow: /
+Disallow: /api/
+
+User-agent: Applebot-Extended
+Allow: /
+Disallow: /api/
+
 Sitemap: https://yaad-rakho.vercel.app/sitemap.xml
+# Generative Engine Knowledge Manifests:
+# https://yaad-rakho.vercel.app/llms.txt
+# https://yaad-rakho.vercel.app/llms-full.txt

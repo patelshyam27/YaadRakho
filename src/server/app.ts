@@ -44,6 +44,7 @@ import {
   recordSubscriptionRenewalAsExpense,
 } from '../server/expense-engine.ts';
 import { registerExpenseRoutes } from '../server/expense-routes.ts';
+import { registerAdminRoutes } from '../server/admin-routes.ts';
 import {
   advanceRenewalDate,
   buildSampleSubscriptionsData,
@@ -1342,6 +1343,8 @@ app.get('/api/export/csv', requireAuth, async (req: AuthRequest, res) => {
 
 // Register Expense Tracker, Budget, Affordability & Alert Routes
 registerExpenseRoutes(app);
+// Register Owner-Only Admin Console Routes (enforced strictly via shyamweb27@gmail.com)
+registerAdminRoutes(app);
 
 // Ensure unexpected server errors always return JSON instead of HTML/plain text
 app.use((err: unknown, _req: express.Request, res: express.Response, _next: express.NextFunction) => {

@@ -7,8 +7,8 @@ var __export = (target, all) => {
 // src/server/app.ts
 import "dotenv/config";
 import express from "express";
-import { and as and5, asc as asc3, desc as desc5, eq as eq6, inArray } from "drizzle-orm";
-import { z as z2 } from "zod";
+import { and as and5, asc as asc3, desc as desc6, eq as eq7, inArray as inArray2 } from "drizzle-orm";
+import { z as z3 } from "zod";
 
 // src/db/index.ts
 import { drizzle } from "drizzle-orm/node-postgres";
@@ -456,9 +456,17 @@ async function verifyFirebaseIdToken(token) {
   return {
     uid: payload.sub,
     email: typeof payload["email"] === "string" ? payload["email"] : void 0,
+    emailVerified: payload["email_verified"] === true,
     name: typeof payload["name"] === "string" ? payload["name"] : void 0,
     picture: typeof payload["picture"] === "string" ? payload["picture"] : void 0
   };
+}
+
+// src/shared/admin.ts
+var OWNER_ADMIN_EMAIL = "shyamweb27@gmail.com";
+function isOwnerAdminEmail(email) {
+  if (!email) return false;
+  return email.trim().toLowerCase() === OWNER_ADMIN_EMAIL;
 }
 
 // src/middleware/auth.ts
@@ -482,6 +490,15 @@ var requireAuth = async (req, res, next) => {
     res.status(401).json({ error: "Unauthorized: Invalid or expired session." });
     return;
   }
+};
+var requireAdmin = (req, res, next) => {
+  if (!req.user || !isOwnerAdminEmail(req.user.email)) {
+    res.status(403).json({
+      error: "Forbidden: Admin access is restricted strictly to the owner account."
+    });
+    return;
+  }
+  next();
 };
 
 // src/server/users-repo.ts
@@ -990,6 +1007,7 @@ async function getUserProfileWithTelegram(userId) {
       telegramNotificationsEnabled: user.telegramNotificationsEnabled,
       telegramUsername: conn?.connectionStatus === "connected" ? conn.telegramUsername : null,
       telegramConnectedAt: conn?.connectionStatus === "connected" ? conn.connectedAt.toISOString() : null,
+      isAdmin: isOwnerAdminEmail(user.email),
       createdAt: user.createdAt.toISOString(),
       updatedAt: user.updatedAt.toISOString()
     };
@@ -8057,44 +8075,998 @@ function registerExpenseRoutes(app2) {
   });
 }
 
+// src/server/admin-routes.ts
+import { desc as desc5, eq as eq6, inArray, lt, sql } from "drizzle-orm";
+import { z as z2 } from "zod";
+function resolveBaseUrlForAdmin(req) {
+  const configured = process.env["APP_BASE_URL"]?.trim() || process.env["APP_URL"]?.trim();
+  if (configured && configured.startsWith("https://")) {
+    return configured.replace(/\/$/, "");
+  }
+  const forwardedHost = req.get("x-forwarded-host")?.split(",")[0]?.trim();
+  const host = forwardedHost || req.get("host")?.trim();
+  if (!host || /^(localhost|127\.0\.0\.1)(:|$)/i.test(host)) return void 0;
+  const proto = req.get("x-forwarded-proto")?.split(",")[0]?.trim() || req.protocol;
+  if (proto === "https" || Boolean(process.env["VERCEL"])) {
+    return `https://${host}`;
+  }
+  return void 0;
+}
+var idParamSchema = z2.coerce.number().int().positive();
+function registerAdminRoutes(app2) {
+  app2.get("/api/admin/overview", requireAuth, requireAdmin, async (_req, res) => {
+    try {
+      const dbStart = Date.now();
+      await db.execute(sql`SELECT 1`);
+      const dbLatencyMs = Date.now() - dbStart;
+      const [
+        allUsers,
+        allTgConns,
+        allBudgets,
+        allExpenses,
+        allRecurring,
+        allSubs,
+        allReminders,
+        allNotifs,
+        allExpAlerts,
+        allPayments,
+        catBudgetsCountRow,
+        customCatsCountRow,
+        linkTokensCountRow,
+        sessionsCountRow,
+        processedUpdatesCountRow
+      ] = await Promise.all([
+        db.select().from(users),
+        db.select().from(telegramConnections),
+        db.select().from(budgets),
+        db.select({
+          id: expenses.id,
+          userId: expenses.userId,
+          amountPaise: expenses.amountPaise,
+          category: expenses.category,
+          expenseDate: expenses.expenseDate,
+          source: expenses.source,
+          isDemo: expenses.isDemo
+        }).from(expenses),
+        db.select({
+          id: recurringExpenses.id,
+          status: recurringExpenses.status,
+          isDemo: recurringExpenses.isDemo
+        }).from(recurringExpenses),
+        db.select({
+          id: subscriptions.id,
+          amountPaise: subscriptions.amountPaise,
+          billingCycle: subscriptions.billingCycle,
+          category: subscriptions.category,
+          status: subscriptions.status,
+          isDemo: subscriptions.isDemo
+        }).from(subscriptions),
+        db.select({
+          id: reminders.id,
+          status: reminders.status
+        }).from(reminders),
+        db.select({
+          id: notificationHistory.id,
+          deliveryStatus: notificationHistory.deliveryStatus
+        }).from(notificationHistory),
+        db.select({
+          id: expenseAlertHistory.id,
+          deliveryStatus: expenseAlertHistory.deliveryStatus
+        }).from(expenseAlertHistory),
+        db.select({
+          id: paymentHistory.id,
+          amountPaise: paymentHistory.amountPaise
+        }).from(paymentHistory),
+        db.select({ count: sql`count(*)::int` }).from(categoryBudgets),
+        db.select({ count: sql`count(*)::int` }).from(customExpenseCategories),
+        db.select({ count: sql`count(*)::int` }).from(telegramLinkTokens),
+        db.select({ count: sql`count(*)::int` }).from(telegramSessions),
+        db.select({ count: sql`count(*)::int` }).from(telegramProcessedUpdates)
+      ]);
+      const nowMs = Date.now();
+      const sevenDaysAgo = nowMs - 7 * 24 * 60 * 60 * 1e3;
+      const thirtyDaysAgo = nowMs - 30 * 24 * 60 * 60 * 1e3;
+      const users7dCount = allUsers.filter((u) => u.createdAt.getTime() >= sevenDaysAgo).length;
+      const users30dCount = allUsers.filter((u) => u.createdAt.getTime() >= thirtyDaysAgo).length;
+      const telegramConnectedCount = allUsers.filter((u) => u.telegramConnected).length;
+      const budgetsConfiguredCount = allBudgets.filter((b) => b.monthlyBudgetPaise > 0).length;
+      const expensesTotalPaise = allExpenses.reduce((acc, e) => acc + e.amountPaise, 0);
+      const expensesDemoCount = allExpenses.filter((e) => e.isDemo).length;
+      const activeSubscriptions = allSubs.filter((s) => s.status === "active");
+      const pausedSubscriptionsCount = allSubs.filter((s) => s.status === "paused").length;
+      const monthlySubBurnPaise = Math.round(
+        activeSubscriptions.reduce(
+          (acc, s) => acc + getMonthlyEquivalentPaise({
+            amountPaise: s.amountPaise,
+            billingCycle: s.billingCycle === "yearly" ? "yearly" : "monthly"
+          }),
+          0
+        )
+      );
+      const yearlySubVolumePaise = monthlySubBurnPaise * 12;
+      const remindersPendingCount = allReminders.filter((r) => r.status === "pending").length;
+      const remindersSentCount = allReminders.filter((r) => r.status === "sent").length;
+      const remindersFailedCount = allReminders.filter((r) => r.status === "failed").length;
+      const notifSentCount = allNotifs.filter((n) => n.deliveryStatus === "sent").length;
+      const notifFailedCount = allNotifs.filter((n) => n.deliveryStatus === "failed").length;
+      const expAlertSentCount = allExpAlerts.filter((a) => a.deliveryStatus === "sent").length;
+      const expAlertFailedCount = allExpAlerts.filter((a) => a.deliveryStatus === "failed").length;
+      const paymentsTotalPaise = allPayments.reduce((acc, p) => acc + p.amountPaise, 0);
+      const todayStr = getTodayInTimezone("Asia/Kolkata");
+      const todayDate = /* @__PURE__ */ new Date(`${todayStr}T00:00:00Z`);
+      const trendMap = /* @__PURE__ */ new Map();
+      for (let i = 13; i >= 0; i--) {
+        const d = new Date(todayDate.getTime() - i * 24 * 60 * 60 * 1e3);
+        const key = d.toISOString().slice(0, 10);
+        trendMap.set(key, { date: key, newUsers: 0, expensesCount: 0, expensesTotalPaise: 0 });
+      }
+      for (const u of allUsers) {
+        const key = u.createdAt.toISOString().slice(0, 10);
+        const slot = trendMap.get(key);
+        if (slot) slot.newUsers += 1;
+      }
+      for (const e of allExpenses) {
+        const slot = trendMap.get(e.expenseDate);
+        if (slot) {
+          slot.expensesCount += 1;
+          slot.expensesTotalPaise += e.amountPaise;
+        }
+      }
+      const expCatMap = /* @__PURE__ */ new Map();
+      for (const e of allExpenses) {
+        const cur = expCatMap.get(e.category) ?? { category: e.category, count: 0, totalPaise: 0 };
+        cur.count += 1;
+        cur.totalPaise += e.amountPaise;
+        expCatMap.set(e.category, cur);
+      }
+      const topExpenseCategories = [...expCatMap.values()].sort((a, b) => b.totalPaise - a.totalPaise).slice(0, 8);
+      const subCatMap = /* @__PURE__ */ new Map();
+      for (const s of activeSubscriptions) {
+        const cur = subCatMap.get(s.category) ?? { category: s.category, count: 0, monthlyPaise: 0 };
+        cur.count += 1;
+        cur.monthlyPaise += Math.round(
+          getMonthlyEquivalentPaise({
+            amountPaise: s.amountPaise,
+            billingCycle: s.billingCycle === "yearly" ? "yearly" : "monthly"
+          })
+        );
+        subCatMap.set(s.category, cur);
+      }
+      const topSubscriptionCategories = [...subCatMap.values()].sort((a, b) => b.monthlyPaise - a.monthlyPaise).slice(0, 8);
+      const tgEnv = getTelegramEnvConfig();
+      const tgRuntime = getTelegramRuntimeState();
+      const botInfo = tgEnv.isConfigured ? await fetchBotInfo() : { ok: false, username: void 0 };
+      let webhookUrl = null;
+      let webhookPendingUpdates = 0;
+      let webhookLastError = null;
+      if (tgEnv.isConfigured) {
+        try {
+          const whRes = await fetch(`https://api.telegram.org/bot${tgEnv.token}/getWebhookInfo`);
+          if (whRes.ok) {
+            const whJson = await whRes.json();
+            if (whJson.ok && whJson.result) {
+              webhookUrl = whJson.result.url || null;
+              webhookPendingUpdates = whJson.result.pending_update_count ?? 0;
+              webhookLastError = whJson.result.last_error_message || null;
+            }
+          }
+        } catch {
+        }
+      }
+      const mem = process.memoryUsage();
+      res.json({
+        kpis: {
+          usersCount: allUsers.length,
+          users7dCount,
+          users30dCount,
+          telegramConnectedCount,
+          telegramConnectionsTableCount: allTgConns.length,
+          budgetsConfiguredCount,
+          expensesCount: allExpenses.length,
+          expensesTotalPaise,
+          expensesDemoCount,
+          recurringCount: allRecurring.length,
+          recurringActiveCount: allRecurring.filter((r) => r.status === "active").length,
+          subscriptionsCount: allSubs.length,
+          activeSubscriptionsCount: activeSubscriptions.length,
+          pausedSubscriptionsCount,
+          monthlySubBurnPaise,
+          yearlySubVolumePaise,
+          remindersPendingCount,
+          remindersSentCount,
+          remindersFailedCount,
+          notifSentCount,
+          notifFailedCount,
+          expAlertSentCount,
+          expAlertFailedCount,
+          paymentsCount: allPayments.length,
+          paymentsTotalPaise
+        },
+        dailyTrend: [...trendMap.values()],
+        topExpenseCategories,
+        topSubscriptionCategories,
+        tableRowCounts: {
+          users: allUsers.length,
+          subscriptions: allSubs.length,
+          expenses: allExpenses.length,
+          recurring_expenses: allRecurring.length,
+          budgets: allBudgets.length,
+          category_budgets: catBudgetsCountRow[0]?.count ?? 0,
+          custom_expense_categories: customCatsCountRow[0]?.count ?? 0,
+          reminders: allReminders.length,
+          notification_history: allNotifs.length,
+          expense_alert_history: allExpAlerts.length,
+          payment_history: allPayments.length,
+          telegram_connections: allTgConns.length,
+          telegram_link_tokens: linkTokensCountRow[0]?.count ?? 0,
+          telegram_sessions: sessionsCountRow[0]?.count ?? 0,
+          telegram_processed_updates: processedUpdatesCountRow[0]?.count ?? 0
+        },
+        system: {
+          nodeVersion: process.version,
+          runtime: process.env["VERCEL"] ? "Vercel Serverless" : "Node.js Express",
+          uptimeSeconds: Math.round(process.uptime()),
+          memoryRssMb: Math.round(mem.rss / (1024 * 1024)),
+          memoryHeapUsedMb: Math.round(mem.heapUsed / (1024 * 1024)),
+          dbLatencyMs,
+          telegram: {
+            isConfigured: tgEnv.isConfigured,
+            botUsername: botInfo.username || tgEnv.username || tgRuntime.cachedBotUsername || null,
+            mode: tgRuntime.mode,
+            pollingActive: tgRuntime.pollingActive,
+            lastPollingAt: tgRuntime.lastPollingAt,
+            lastPollingError: tgRuntime.lastPollingError,
+            commandsRegistered: tgRuntime.commandsRegistered,
+            webhookUrl,
+            webhookPendingUpdates,
+            webhookLastError
+          }
+        }
+      });
+    } catch (err) {
+      console.error("Admin overview error:", err);
+      res.status(500).json({ error: "Failed to load admin overview." });
+    }
+  });
+  app2.get("/api/admin/users", requireAuth, requireAdmin, async (_req, res) => {
+    try {
+      const [allUsers, allConns, allBudgets, allExpenses, allSubs, allRecurring, allExpAlerts] = await Promise.all([
+        db.select().from(users).orderBy(desc5(users.createdAt)),
+        db.select().from(telegramConnections),
+        db.select().from(budgets),
+        db.select({
+          userId: expenses.userId,
+          amountPaise: expenses.amountPaise,
+          isDemo: expenses.isDemo
+        }).from(expenses),
+        db.select({
+          userId: subscriptions.userId,
+          amountPaise: subscriptions.amountPaise,
+          billingCycle: subscriptions.billingCycle,
+          status: subscriptions.status,
+          isDemo: subscriptions.isDemo
+        }).from(subscriptions),
+        db.select({ userId: recurringExpenses.userId, isDemo: recurringExpenses.isDemo }).from(recurringExpenses),
+        db.select({ userId: expenseAlertHistory.userId }).from(expenseAlertHistory)
+      ]);
+      const connByUser = new Map(allConns.map((c) => [c.userId, c]));
+      const budgetByUser = new Map(allBudgets.map((b) => [b.userId, b]));
+      const expAgg = /* @__PURE__ */ new Map();
+      for (const e of allExpenses) {
+        const cur = expAgg.get(e.userId) ?? { count: 0, totalPaise: 0, hasDemo: false };
+        cur.count += 1;
+        cur.totalPaise += e.amountPaise;
+        if (e.isDemo) cur.hasDemo = true;
+        expAgg.set(e.userId, cur);
+      }
+      const subAgg = /* @__PURE__ */ new Map();
+      for (const s of allSubs) {
+        const cur = subAgg.get(s.userId) ?? {
+          count: 0,
+          activeCount: 0,
+          monthlyBurnPaise: 0,
+          hasDemo: false
+        };
+        cur.count += 1;
+        if (s.status === "active") {
+          cur.activeCount += 1;
+          cur.monthlyBurnPaise += Math.round(
+            getMonthlyEquivalentPaise({
+              amountPaise: s.amountPaise,
+              billingCycle: s.billingCycle === "yearly" ? "yearly" : "monthly"
+            })
+          );
+        }
+        if (s.isDemo) cur.hasDemo = true;
+        subAgg.set(s.userId, cur);
+      }
+      const recCount = /* @__PURE__ */ new Map();
+      for (const r of allRecurring) {
+        const cur = recCount.get(r.userId) ?? { count: 0, hasDemo: false };
+        cur.count += 1;
+        if (r.isDemo) cur.hasDemo = true;
+        recCount.set(r.userId, cur);
+      }
+      const alertCount = /* @__PURE__ */ new Map();
+      for (const a of allExpAlerts) {
+        alertCount.set(a.userId, (alertCount.get(a.userId) ?? 0) + 1);
+      }
+      const rows = allUsers.map((u) => {
+        const conn = connByUser.get(u.id);
+        const bud = budgetByUser.get(u.id);
+        const ex = expAgg.get(u.id) ?? { count: 0, totalPaise: 0, hasDemo: false };
+        const sb = subAgg.get(u.id) ?? {
+          count: 0,
+          activeCount: 0,
+          monthlyBurnPaise: 0,
+          hasDemo: false
+        };
+        const rc = recCount.get(u.id) ?? { count: 0, hasDemo: false };
+        return {
+          id: u.id,
+          uid: u.uid,
+          fullName: u.fullName,
+          email: u.email,
+          photoUrl: u.photoUrl,
+          isOwner: isOwnerAdminEmail(u.email),
+          preferredCurrency: u.preferredCurrency,
+          timezone: u.timezone,
+          telegramConnected: u.telegramConnected && conn?.connectionStatus === "connected",
+          telegramNotificationsEnabled: u.telegramNotificationsEnabled,
+          telegramUsername: conn?.telegramUsername || null,
+          telegramChatId: conn?.telegramChatId || null,
+          telegramConnectedAt: conn?.connectedAt ? conn.connectedAt.toISOString() : null,
+          monthlyBudgetPaise: bud?.monthlyBudgetPaise ?? 0,
+          monthlyIncomePaise: bud?.monthlyIncomePaise ?? null,
+          expensesCount: ex.count,
+          totalSpentPaise: ex.totalPaise,
+          subscriptionsCount: sb.count,
+          activeSubscriptionsCount: sb.activeCount,
+          monthlySubBurnPaise: sb.monthlyBurnPaise,
+          recurringCount: rc.count,
+          alertsCount: alertCount.get(u.id) ?? 0,
+          hasDemoData: ex.hasDemo || sb.hasDemo || rc.hasDemo,
+          createdAt: u.createdAt.toISOString(),
+          updatedAt: u.updatedAt.toISOString()
+        };
+      });
+      res.json({ users: rows });
+    } catch (err) {
+      console.error("Admin users list error:", err);
+      res.status(500).json({ error: "Failed to load users list." });
+    }
+  });
+  app2.get("/api/admin/users/:userId", requireAuth, requireAdmin, async (req, res) => {
+    try {
+      const parsedId = idParamSchema.safeParse(req.params["userId"]);
+      if (!parsedId.success) {
+        res.status(400).json({ error: "Invalid user ID." });
+        return;
+      }
+      const userId = parsedId.data;
+      const [user] = await db.select().from(users).where(eq6(users.id, userId)).limit(1);
+      if (!user) {
+        res.status(404).json({ error: "User not found." });
+        return;
+      }
+      const [
+        [tgConn],
+        [budget],
+        catBudgets,
+        userSubs,
+        userExpenses,
+        userRecurring,
+        userNotifs,
+        userAlerts,
+        userPayments
+      ] = await Promise.all([
+        db.select().from(telegramConnections).where(eq6(telegramConnections.userId, userId)).limit(1),
+        db.select().from(budgets).where(eq6(budgets.userId, userId)).limit(1),
+        db.select().from(categoryBudgets).where(eq6(categoryBudgets.userId, userId)),
+        db.select().from(subscriptions).where(eq6(subscriptions.userId, userId)).orderBy(desc5(subscriptions.createdAt)),
+        db.select().from(expenses).where(eq6(expenses.userId, userId)).orderBy(desc5(expenses.expenseDate), desc5(expenses.createdAt)).limit(60),
+        db.select().from(recurringExpenses).where(eq6(recurringExpenses.userId, userId)),
+        db.select().from(notificationHistory).where(eq6(notificationHistory.userId, userId)).orderBy(desc5(notificationHistory.sentAt)).limit(30),
+        db.select().from(expenseAlertHistory).where(eq6(expenseAlertHistory.userId, userId)).orderBy(desc5(expenseAlertHistory.sentAt)).limit(30),
+        db.select().from(paymentHistory).where(eq6(paymentHistory.userId, userId)).orderBy(desc5(paymentHistory.createdAt)).limit(30)
+      ]);
+      res.json({
+        user: {
+          ...user,
+          createdAt: user.createdAt.toISOString(),
+          updatedAt: user.updatedAt.toISOString()
+        },
+        telegramConnection: tgConn ? {
+          ...tgConn,
+          connectedAt: tgConn.connectedAt.toISOString()
+        } : null,
+        budget: budget ?? null,
+        categoryBudgets: catBudgets,
+        subscriptions: userSubs,
+        expenses: userExpenses,
+        recurringExpenses: userRecurring,
+        notificationHistory: userNotifs,
+        expenseAlertHistory: userAlerts,
+        paymentHistory: userPayments
+      });
+    } catch (err) {
+      console.error("Admin user detail error:", err);
+      res.status(500).json({ error: "Failed to inspect user." });
+    }
+  });
+  app2.patch("/api/admin/users/:userId", requireAuth, requireAdmin, async (req, res) => {
+    try {
+      const parsedId = idParamSchema.safeParse(req.params["userId"]);
+      if (!parsedId.success) {
+        res.status(400).json({ error: "Invalid user ID." });
+        return;
+      }
+      const schema = z2.object({
+        telegramNotificationsEnabled: z2.boolean().optional(),
+        timezone: z2.string().trim().min(1).max(64).optional(),
+        fullName: z2.string().trim().min(1).max(120).optional()
+      });
+      const parsedBody = schema.safeParse(req.body);
+      if (!parsedBody.success) {
+        res.status(400).json({ error: parsedBody.error.issues[0]?.message || "Invalid user update." });
+        return;
+      }
+      const updates = { updatedAt: /* @__PURE__ */ new Date() };
+      if (parsedBody.data.telegramNotificationsEnabled !== void 0) {
+        updates.telegramNotificationsEnabled = parsedBody.data.telegramNotificationsEnabled;
+      }
+      if (parsedBody.data.timezone !== void 0) updates.timezone = parsedBody.data.timezone;
+      if (parsedBody.data.fullName !== void 0) updates.fullName = parsedBody.data.fullName;
+      const [updated] = await db.update(users).set(updates).where(eq6(users.id, parsedId.data)).returning();
+      if (!updated) {
+        res.status(404).json({ error: "User not found." });
+        return;
+      }
+      res.json({ ok: true, user: updated });
+    } catch (err) {
+      console.error("Admin user update error:", err);
+      res.status(500).json({ error: "Failed to update user." });
+    }
+  });
+  app2.post("/api/admin/users/:userId/telegram-dm", requireAuth, requireAdmin, async (req, res) => {
+    try {
+      const parsedId = idParamSchema.safeParse(req.params["userId"]);
+      if (!parsedId.success) {
+        res.status(400).json({ error: "Invalid user ID." });
+        return;
+      }
+      const schema = z2.object({
+        message: z2.string().trim().min(1, "Message cannot be empty").max(2e3)
+      });
+      const parsedBody = schema.safeParse(req.body);
+      if (!parsedBody.success) {
+        res.status(400).json({ error: parsedBody.error.issues[0]?.message || "Invalid message." });
+        return;
+      }
+      const [conn] = await db.select().from(telegramConnections).where(eq6(telegramConnections.userId, parsedId.data)).limit(1);
+      if (!conn || conn.connectionStatus !== "connected") {
+        res.status(400).json({ error: "User does not have an active Telegram connection." });
+        return;
+      }
+      const text2 = `\u{1F4E3} Message from YaadRakho Admin
+
+${parsedBody.data.message}`;
+      const delivery = await sendTelegramMessage({
+        chatId: conn.telegramChatId,
+        text: text2
+      });
+      await logNotification({
+        userId: parsedId.data,
+        subscriptionName: "Admin Direct Message",
+        notificationType: "admin_dm",
+        message: text2,
+        deliveryStatus: delivery.ok ? "sent" : "failed",
+        errorMessage: delivery.error ?? null
+      });
+      if (!delivery.ok) {
+        res.status(delivery.notConfigured ? 503 : 400).json({
+          error: delivery.error || "Telegram delivery failed."
+        });
+        return;
+      }
+      res.json({ ok: true });
+    } catch (err) {
+      console.error("Admin DM error:", err);
+      res.status(500).json({ error: "Failed to send Telegram message." });
+    }
+  });
+  app2.post("/api/admin/users/:userId/disconnect-telegram", requireAuth, requireAdmin, async (req, res) => {
+    try {
+      const parsedId = idParamSchema.safeParse(req.params["userId"]);
+      if (!parsedId.success) {
+        res.status(400).json({ error: "Invalid user ID." });
+        return;
+      }
+      await disconnectTelegramForUser(parsedId.data);
+      res.json({ ok: true });
+    } catch (err) {
+      console.error("Admin disconnect telegram error:", err);
+      res.status(500).json({ error: "Failed to disconnect user Telegram." });
+    }
+  });
+  app2.post("/api/admin/users/:userId/clear-demo", requireAuth, requireAdmin, async (req, res) => {
+    try {
+      const parsedId = idParamSchema.safeParse(req.params["userId"]);
+      if (!parsedId.success) {
+        res.status(400).json({ error: "Invalid user ID." });
+        return;
+      }
+      await clearDemoSubscriptionsForUser(parsedId.data);
+      await resetExpenseDemoData(parsedId.data);
+      res.json({ ok: true });
+    } catch (err) {
+      console.error("Admin clear user demo error:", err);
+      res.status(500).json({ error: "Failed to clear demo data for user." });
+    }
+  });
+  app2.delete("/api/admin/users/:userId", requireAuth, requireAdmin, async (req, res) => {
+    try {
+      const parsedId = idParamSchema.safeParse(req.params["userId"]);
+      if (!parsedId.success) {
+        res.status(400).json({ error: "Invalid user ID." });
+        return;
+      }
+      const [target] = await db.select().from(users).where(eq6(users.id, parsedId.data)).limit(1);
+      if (!target) {
+        res.status(404).json({ error: "User not found." });
+        return;
+      }
+      if (isOwnerAdminEmail(target.email)) {
+        res.status(400).json({ error: "Owner admin account cannot be deleted from the admin panel." });
+        return;
+      }
+      await db.delete(users).where(eq6(users.id, target.id));
+      res.json({ ok: true });
+    } catch (err) {
+      console.error("Admin delete user error:", err);
+      res.status(500).json({ error: "Failed to delete user." });
+    }
+  });
+  app2.get("/api/admin/ledgers", requireAuth, requireAdmin, async (_req, res) => {
+    try {
+      const [allUsers, expRows, subRows, payRows] = await Promise.all([
+        db.select({ id: users.id, fullName: users.fullName, email: users.email }).from(users),
+        db.select().from(expenses).orderBy(desc5(expenses.expenseDate), desc5(expenses.createdAt)).limit(250),
+        db.select().from(subscriptions).orderBy(desc5(subscriptions.createdAt)).limit(250),
+        db.select().from(paymentHistory).orderBy(desc5(paymentHistory.createdAt)).limit(150)
+      ]);
+      const userById = new Map(allUsers.map((u) => [u.id, u]));
+      res.json({
+        expenses: expRows.map((e) => ({
+          ...e,
+          userEmail: userById.get(e.userId)?.email || "Unknown",
+          userName: userById.get(e.userId)?.fullName || "Unknown",
+          createdAt: e.createdAt.toISOString(),
+          updatedAt: e.updatedAt.toISOString()
+        })),
+        subscriptions: subRows.map((s) => ({
+          ...s,
+          userEmail: userById.get(s.userId)?.email || "Unknown",
+          userName: userById.get(s.userId)?.fullName || "Unknown",
+          createdAt: s.createdAt.toISOString(),
+          updatedAt: s.updatedAt.toISOString()
+        })),
+        payments: payRows.map((p) => ({
+          ...p,
+          userEmail: userById.get(p.userId)?.email || "Unknown",
+          userName: userById.get(p.userId)?.fullName || "Unknown",
+          createdAt: p.createdAt.toISOString()
+        }))
+      });
+    } catch (err) {
+      console.error("Admin ledgers error:", err);
+      res.status(500).json({ error: "Failed to load platform ledgers." });
+    }
+  });
+  app2.delete("/api/admin/expenses/:id", requireAuth, requireAdmin, async (req, res) => {
+    try {
+      const parsedId = idParamSchema.safeParse(req.params["id"]);
+      if (!parsedId.success) {
+        res.status(400).json({ error: "Invalid expense ID." });
+        return;
+      }
+      await db.delete(expenses).where(eq6(expenses.id, parsedId.data));
+      res.json({ ok: true });
+    } catch (err) {
+      console.error("Admin delete expense error:", err);
+      res.status(500).json({ error: "Failed to delete expense." });
+    }
+  });
+  app2.delete("/api/admin/subscriptions/:id", requireAuth, requireAdmin, async (req, res) => {
+    try {
+      const parsedId = idParamSchema.safeParse(req.params["id"]);
+      if (!parsedId.success) {
+        res.status(400).json({ error: "Invalid subscription ID." });
+        return;
+      }
+      await db.delete(subscriptions).where(eq6(subscriptions.id, parsedId.data));
+      res.json({ ok: true });
+    } catch (err) {
+      console.error("Admin delete subscription error:", err);
+      res.status(500).json({ error: "Failed to delete subscription." });
+    }
+  });
+  app2.get("/api/admin/logs", requireAuth, requireAdmin, async (_req, res) => {
+    try {
+      const [allUsers, allSubs, remRows, notifRows, alertRows] = await Promise.all([
+        db.select({ id: users.id, fullName: users.fullName, email: users.email }).from(users),
+        db.select({ id: subscriptions.id, subscriptionName: subscriptions.subscriptionName }).from(subscriptions),
+        db.select().from(reminders).orderBy(desc5(reminders.scheduledDateTime)).limit(150),
+        db.select().from(notificationHistory).orderBy(desc5(notificationHistory.sentAt)).limit(150),
+        db.select().from(expenseAlertHistory).orderBy(desc5(expenseAlertHistory.sentAt)).limit(150)
+      ]);
+      const userById = new Map(allUsers.map((u) => [u.id, u]));
+      const subById = new Map(allSubs.map((s) => [s.id, s.subscriptionName]));
+      res.json({
+        reminders: remRows.map((r) => ({
+          ...r,
+          userEmail: userById.get(r.userId)?.email || "Unknown",
+          subscriptionName: subById.get(r.subscriptionId) || "Deleted Plan",
+          scheduledDateTime: r.scheduledDateTime.toISOString(),
+          sentAt: r.sentAt ? r.sentAt.toISOString() : null,
+          nextRetryAt: r.nextRetryAt ? r.nextRetryAt.toISOString() : null,
+          createdAt: r.createdAt.toISOString()
+        })),
+        notificationHistory: notifRows.map((n) => ({
+          ...n,
+          userEmail: userById.get(n.userId)?.email || "Unknown",
+          sentAt: n.sentAt.toISOString()
+        })),
+        expenseAlertHistory: alertRows.map((a) => ({
+          ...a,
+          userEmail: userById.get(a.userId)?.email || "Unknown",
+          sentAt: a.sentAt.toISOString()
+        }))
+      });
+    } catch (err) {
+      console.error("Admin logs error:", err);
+      res.status(500).json({ error: "Failed to load logs." });
+    }
+  });
+  app2.post("/api/admin/reminders/:id/cancel", requireAuth, requireAdmin, async (req, res) => {
+    try {
+      const parsedId = idParamSchema.safeParse(req.params["id"]);
+      if (!parsedId.success) {
+        res.status(400).json({ error: "Invalid reminder ID." });
+        return;
+      }
+      await db.update(reminders).set({ status: "cancelled" }).where(eq6(reminders.id, parsedId.data));
+      res.json({ ok: true });
+    } catch (err) {
+      console.error("Admin cancel reminder error:", err);
+      res.status(500).json({ error: "Failed to cancel reminder." });
+    }
+  });
+  app2.post("/api/admin/reminders/:id/retry", requireAuth, requireAdmin, async (req, res) => {
+    try {
+      const parsedId = idParamSchema.safeParse(req.params["id"]);
+      if (!parsedId.success) {
+        res.status(400).json({ error: "Invalid reminder ID." });
+        return;
+      }
+      await db.update(reminders).set({
+        status: "pending",
+        retryCount: 0,
+        nextRetryAt: /* @__PURE__ */ new Date(),
+        errorMessage: null
+      }).where(eq6(reminders.id, parsedId.data));
+      res.json({ ok: true });
+    } catch (err) {
+      console.error("Admin retry reminder error:", err);
+      res.status(500).json({ error: "Failed to requeue reminder." });
+    }
+  });
+  app2.post("/api/admin/telegram/broadcast", requireAuth, requireAdmin, async (req, res) => {
+    try {
+      const schema = z2.object({
+        message: z2.string().trim().min(1, "Broadcast message is required").max(2e3),
+        target: z2.enum(["all", "enabled_only"]).default("enabled_only")
+      });
+      const parsed = schema.safeParse(req.body);
+      if (!parsed.success) {
+        res.status(400).json({ error: parsed.error.issues[0]?.message || "Invalid broadcast payload." });
+        return;
+      }
+      const tgEnv = getTelegramEnvConfig();
+      if (!tgEnv.isConfigured) {
+        res.status(503).json({ error: "TELEGRAM_BOT_TOKEN is not configured on the server." });
+        return;
+      }
+      const connectedRows = await db.select({
+        userId: users.id,
+        email: users.email,
+        notificationsEnabled: users.telegramNotificationsEnabled,
+        chatId: telegramConnections.telegramChatId,
+        status: telegramConnections.connectionStatus
+      }).from(telegramConnections).innerJoin(users, eq6(telegramConnections.userId, users.id));
+      const targets = connectedRows.filter(
+        (r) => r.status === "connected" && (parsed.data.target === "all" || r.notificationsEnabled)
+      );
+      const text2 = `\u{1F4E2} YaadRakho Announcement
+
+${parsed.data.message}`;
+      let sent = 0;
+      let failed = 0;
+      const errors = [];
+      for (const row of targets) {
+        const result = await sendTelegramMessage({ chatId: row.chatId, text: text2 });
+        await logNotification({
+          userId: row.userId,
+          subscriptionName: "Admin Broadcast",
+          notificationType: "admin_broadcast",
+          message: text2,
+          deliveryStatus: result.ok ? "sent" : "failed",
+          errorMessage: result.error ?? null
+        });
+        if (result.ok) {
+          sent += 1;
+        } else {
+          failed += 1;
+          errors.push(`${row.email}: ${result.error || "Failed"}`);
+        }
+      }
+      res.json({ ok: true, totalTargeted: targets.length, sent, failed, errors });
+    } catch (err) {
+      console.error("Admin broadcast error:", err);
+      res.status(500).json({ error: "Failed to send broadcast." });
+    }
+  });
+  app2.post("/api/admin/telegram/action", requireAuth, requireAdmin, async (req, res) => {
+    try {
+      const schema = z2.object({
+        action: z2.enum(["webhook", "polling", "poll_now", "register_commands", "run_scheduler"])
+      });
+      const parsed = schema.safeParse(req.body);
+      if (!parsed.success) {
+        res.status(400).json({ error: "Invalid Telegram action." });
+        return;
+      }
+      if (parsed.data.action === "webhook") {
+        const result = await setupTelegramWebhook(resolveBaseUrlForAdmin(req));
+        res.status(result.ok ? 200 : 400).json(result);
+        return;
+      }
+      if (parsed.data.action === "polling") {
+        const result = await switchToPollingMode();
+        res.status(result.ok ? 200 : 400).json(result);
+        return;
+      }
+      if (parsed.data.action === "poll_now") {
+        const result = await syncTelegramUpdatesNow();
+        res.json(result);
+        return;
+      }
+      if (parsed.data.action === "register_commands") {
+        const ok = await registerBotCommands();
+        res.status(ok ? 200 : 400).json({ ok });
+        return;
+      }
+      const reminderStats = await processDueReminders();
+      await processScheduledExpenseReports();
+      res.json({ ok: true, reminderStats });
+    } catch (err) {
+      console.error("Admin telegram action error:", err);
+      res.status(500).json({ error: "Failed to execute Telegram admin action." });
+    }
+  });
+  app2.post("/api/admin/maintenance/cleanup", requireAuth, requireAdmin, async (req, res) => {
+    try {
+      const schema = z2.object({
+        task: z2.enum(["expired_tokens", "old_updates", "failed_reminders", "all_demo_data"])
+      });
+      const parsed = schema.safeParse(req.body);
+      if (!parsed.success) {
+        res.status(400).json({ error: "Invalid maintenance task." });
+        return;
+      }
+      const now = /* @__PURE__ */ new Date();
+      if (parsed.data.task === "expired_tokens") {
+        const deletedTokens = await db.delete(telegramLinkTokens).where(lt(telegramLinkTokens.expiresAt, now)).returning({ id: telegramLinkTokens.id });
+        const deletedSessions = await db.delete(telegramSessions).where(lt(telegramSessions.expiresAt, now)).returning({ id: telegramSessions.id });
+        res.json({
+          ok: true,
+          deletedCount: deletedTokens.length + deletedSessions.length,
+          detail: `Removed ${deletedTokens.length} expired link tokens & ${deletedSessions.length} expired chat sessions.`
+        });
+        return;
+      }
+      if (parsed.data.task === "old_updates") {
+        const cutoff = new Date(Date.now() - 7 * 24 * 60 * 60 * 1e3);
+        const deleted = await db.delete(telegramProcessedUpdates).where(lt(telegramProcessedUpdates.processedAt, cutoff)).returning({ id: telegramProcessedUpdates.updateId });
+        res.json({
+          ok: true,
+          deletedCount: deleted.length,
+          detail: `Cleared ${deleted.length} processed Telegram update logs older than 7 days.`
+        });
+        return;
+      }
+      if (parsed.data.task === "failed_reminders") {
+        const deleted = await db.delete(reminders).where(inArray(reminders.status, ["failed", "cancelled"])).returning({ id: reminders.id });
+        res.json({
+          ok: true,
+          deletedCount: deleted.length,
+          detail: `Purged ${deleted.length} failed/cancelled reminder records.`
+        });
+        return;
+      }
+      const [dExp, dSubs, dRec, dNotif, dAlert] = await Promise.all([
+        db.delete(expenses).where(eq6(expenses.isDemo, true)).returning({ id: expenses.id }),
+        db.delete(subscriptions).where(eq6(subscriptions.isDemo, true)).returning({ id: subscriptions.id }),
+        db.delete(recurringExpenses).where(eq6(recurringExpenses.isDemo, true)).returning({ id: recurringExpenses.id }),
+        db.delete(notificationHistory).where(eq6(notificationHistory.isDemo, true)).returning({ id: notificationHistory.id }),
+        db.delete(expenseAlertHistory).where(eq6(expenseAlertHistory.isDemo, true)).returning({ id: expenseAlertHistory.id })
+      ]);
+      const total = dExp.length + dSubs.length + dRec.length + dNotif.length + dAlert.length;
+      res.json({
+        ok: true,
+        deletedCount: total,
+        detail: `Removed ${total} sample/demo rows across expenses, subscriptions, recurring bills & alerts.`
+      });
+    } catch (err) {
+      console.error("Admin maintenance cleanup error:", err);
+      res.status(500).json({ error: "Cleanup task failed." });
+    }
+  });
+  app2.get("/api/admin/export/csv", requireAuth, requireAdmin, async (req, res) => {
+    try {
+      const typeParam = String(req.query["type"] || "users");
+      const allUsers = await db.select().from(users).orderBy(desc5(users.createdAt));
+      const userEmailById = new Map(allUsers.map((u) => [u.id, u.email]));
+      if (typeParam === "expenses") {
+        const rows = await db.select().from(expenses).orderBy(desc5(expenses.expenseDate));
+        const headers2 = ["ID", "User Email", "Date", "Time", "Title", "Category", "Amount (INR)", "Method", "Type", "Source", "Demo"];
+        const lines2 = [headers2.map(escapeCsvCell).join(",")];
+        for (const r of rows) {
+          lines2.push(
+            [
+              r.id,
+              userEmailById.get(r.userId) || "",
+              r.expenseDate,
+              r.expenseTime,
+              r.title,
+              r.category,
+              (r.amountPaise / 100).toFixed(2),
+              r.paymentMethod,
+              r.expenseType,
+              r.source,
+              r.isDemo ? "Yes" : "No"
+            ].map(escapeCsvCell).join(",")
+          );
+        }
+        res.setHeader("Content-Type", "text/csv; charset=utf-8");
+        res.setHeader("Content-Disposition", 'attachment; filename="yaadrakho-admin-expenses.csv"');
+        res.send(lines2.join("\n"));
+        return;
+      }
+      if (typeParam === "subscriptions") {
+        const rows = await db.select().from(subscriptions).orderBy(desc5(subscriptions.createdAt));
+        const headers2 = ["ID", "User Email", "Plan Name", "Category", "Amount (INR)", "Cycle", "Next Renewal", "Status", "Method", "Demo"];
+        const lines2 = [headers2.map(escapeCsvCell).join(",")];
+        for (const r of rows) {
+          lines2.push(
+            [
+              r.id,
+              userEmailById.get(r.userId) || "",
+              r.subscriptionName,
+              r.category,
+              (r.amountPaise / 100).toFixed(2),
+              r.billingCycle,
+              r.nextRenewalDate,
+              r.status,
+              r.paymentMethod || "",
+              r.isDemo ? "Yes" : "No"
+            ].map(escapeCsvCell).join(",")
+          );
+        }
+        res.setHeader("Content-Type", "text/csv; charset=utf-8");
+        res.setHeader("Content-Disposition", 'attachment; filename="yaadrakho-admin-subscriptions.csv"');
+        res.send(lines2.join("\n"));
+        return;
+      }
+      const headers = ["ID", "Full Name", "Email", "Currency", "Timezone", "Telegram Connected", "TG Alerts", "Created At"];
+      const lines = [headers.map(escapeCsvCell).join(",")];
+      for (const u of allUsers) {
+        lines.push(
+          [
+            u.id,
+            u.fullName,
+            u.email,
+            u.preferredCurrency,
+            u.timezone,
+            u.telegramConnected ? "Yes" : "No",
+            u.telegramNotificationsEnabled ? "Enabled" : "Paused",
+            u.createdAt.toISOString()
+          ].map(escapeCsvCell).join(",")
+        );
+      }
+      res.setHeader("Content-Type", "text/csv; charset=utf-8");
+      res.setHeader("Content-Disposition", 'attachment; filename="yaadrakho-admin-users.csv"');
+      res.send(lines.join("\n"));
+    } catch (err) {
+      console.error("Admin CSV export error:", err);
+      res.status(500).json({ error: "Failed to export admin CSV." });
+    }
+  });
+  app2.get("/api/admin/export/backup-json", requireAuth, requireAdmin, async (_req, res) => {
+    try {
+      const [allUsers, allBudgets, allCatBudgets, allSubs, allExpenses, allRecurring, allPayments] = await Promise.all([
+        db.select().from(users),
+        db.select().from(budgets),
+        db.select().from(categoryBudgets),
+        db.select().from(subscriptions),
+        db.select().from(expenses),
+        db.select().from(recurringExpenses),
+        db.select().from(paymentHistory)
+      ]);
+      const payload = {
+        exportedAt: (/* @__PURE__ */ new Date()).toISOString(),
+        service: "YaadRakho",
+        data: {
+          users: allUsers,
+          budgets: allBudgets,
+          categoryBudgets: allCatBudgets,
+          subscriptions: allSubs,
+          expenses: allExpenses,
+          recurringExpenses: allRecurring,
+          paymentHistory: allPayments
+        }
+      };
+      res.setHeader("Content-Type", "application/json; charset=utf-8");
+      res.setHeader(
+        "Content-Disposition",
+        `attachment; filename="yaadrakho-backup-${(/* @__PURE__ */ new Date()).toISOString().slice(0, 10)}.json"`
+      );
+      res.send(JSON.stringify(payload, null, 2));
+    } catch (err) {
+      console.error("Admin JSON backup error:", err);
+      res.status(500).json({ error: "Failed to export backup JSON." });
+    }
+  });
+}
+
 // src/server/app.ts
 var app = express();
 app.set("trust proxy", 1);
 app.use(express.json({ limit: "1mb" }));
-var dateOnlySchema2 = z2.string().regex(/^\d{4}-\d{2}-\d{2}$/, "Date must be YYYY-MM-DD");
-var timeOnlySchema2 = z2.string().regex(/^\d{2}:\d{2}$/, "Time must be HH:mm");
-var customDateTimeSchema = z2.object({
-  id: z2.string().min(1).max(80),
+var dateOnlySchema2 = z3.string().regex(/^\d{4}-\d{2}-\d{2}$/, "Date must be YYYY-MM-DD");
+var timeOnlySchema2 = z3.string().regex(/^\d{2}:\d{2}$/, "Time must be HH:mm");
+var customDateTimeSchema = z3.object({
+  id: z3.string().min(1).max(80),
   date: dateOnlySchema2,
   time: timeOnlySchema2,
-  label: z2.string().max(120).optional(),
-  repeatEveryCycle: z2.boolean().optional(),
-  enabled: z2.boolean()
+  label: z3.string().max(120).optional(),
+  repeatEveryCycle: z3.boolean().optional(),
+  enabled: z3.boolean()
 });
-var reminderPreferencesSchema = z2.object({
-  presetDays: z2.array(z2.number().int().min(0).max(365)).max(15).default([7]),
-  customDays: z2.array(z2.number().int().min(0).max(365)).max(15).default([]),
-  customDateTimes: z2.array(customDateTimeSchema).max(20).default([]),
+var reminderPreferencesSchema = z3.object({
+  presetDays: z3.array(z3.number().int().min(0).max(365)).max(15).default([7]),
+  customDays: z3.array(z3.number().int().min(0).max(365)).max(15).default([]),
+  customDateTimes: z3.array(customDateTimeSchema).max(20).default([]),
   notificationTime: timeOnlySchema2.default("09:00"),
-  timezone: z2.string().min(1).max(64).default("Asia/Kolkata"),
-  useCustomTime: z2.boolean().default(false)
+  timezone: z3.string().min(1).max(64).default("Asia/Kolkata"),
+  useCustomTime: z3.boolean().default(false)
 });
-var subscriptionInputSchema = z2.object({
-  subscriptionName: z2.string().trim().min(1, "Subscription name is required").max(120),
-  websiteUrl: z2.string().trim().max(500).nullable().optional(),
-  logoUrl: z2.string().trim().max(500).nullable().optional(),
-  amountPaise: z2.number().int().min(100, "Amount must be at least \u20B91").max(1e9),
-  currency: z2.string().trim().min(3).max(3).default("INR"),
-  billingCycle: z2.enum(["monthly", "yearly"]).default("monthly"),
-  category: z2.string().trim().min(1).max(60).default("Other"),
+var subscriptionInputSchema = z3.object({
+  subscriptionName: z3.string().trim().min(1, "Subscription name is required").max(120),
+  websiteUrl: z3.string().trim().max(500).nullable().optional(),
+  logoUrl: z3.string().trim().max(500).nullable().optional(),
+  amountPaise: z3.number().int().min(100, "Amount must be at least \u20B91").max(1e9),
+  currency: z3.string().trim().min(3).max(3).default("INR"),
+  billingCycle: z3.enum(["monthly", "yearly"]).default("monthly"),
+  category: z3.string().trim().min(1).max(60).default("Other"),
   nextRenewalDate: dateOnlySchema2,
-  status: z2.enum(["active", "paused"]).default("active"),
-  paymentMethod: z2.enum(["UPI", "Credit Card", "Debit Card", "Net Banking", "Other"]).nullable().optional(),
-  autoRenewal: z2.boolean().default(true),
-  notes: z2.string().trim().max(1e3).nullable().optional(),
-  remindersEnabled: z2.boolean().default(true),
+  status: z3.enum(["active", "paused"]).default("active"),
+  paymentMethod: z3.enum(["UPI", "Credit Card", "Debit Card", "Net Banking", "Other"]).nullable().optional(),
+  autoRenewal: z3.boolean().default(true),
+  notes: z3.string().trim().max(1e3).nullable().optional(),
+  remindersEnabled: z3.boolean().default(true),
   reminderPreferences: reminderPreferencesSchema.optional(),
-  demoDelayMinutes: z2.number().int().min(1).max(60).optional()
+  demoDelayMinutes: z3.number().int().min(1).max(60).optional()
 });
 function sanitizeOptionalUrl(raw) {
   if (!raw || !raw.trim()) return null;
@@ -8158,14 +9130,14 @@ function mapSubRow(r, nextRem) {
   };
 }
 async function fetchUserSubscriptions(userId) {
-  const subRows = await db.select().from(subscriptions).where(eq6(subscriptions.userId, userId)).orderBy(asc3(subscriptions.nextRenewalDate), desc5(subscriptions.createdAt));
+  const subRows = await db.select().from(subscriptions).where(eq7(subscriptions.userId, userId)).orderBy(asc3(subscriptions.nextRenewalDate), desc6(subscriptions.createdAt));
   if (subRows.length === 0) return [];
   const subIds = subRows.map((s) => s.id);
   const pendingRemRows = await db.select().from(reminders).where(
     and5(
-      eq6(reminders.userId, userId),
-      inArray(reminders.subscriptionId, subIds),
-      eq6(reminders.status, "pending")
+      eq7(reminders.userId, userId),
+      inArray2(reminders.subscriptionId, subIds),
+      eq7(reminders.status, "pending")
     )
   ).orderBy(asc3(reminders.scheduledDateTime));
   const nextRemBySub = /* @__PURE__ */ new Map();
@@ -8287,14 +9259,14 @@ app.get("/api/me", requireAuth, async (req, res) => {
     res.status(500).json({ error: msg });
   }
 });
-var updateProfileSchema = z2.object({
-  fullName: z2.string().trim().min(1).max(120).optional(),
-  preferredCurrency: z2.enum(["INR"]).optional(),
-  timezone: z2.string().trim().min(1).max(64).optional(),
-  defaultReminderDays: z2.array(z2.number().int().min(0).max(365)).min(1).max(10).optional(),
+var updateProfileSchema = z3.object({
+  fullName: z3.string().trim().min(1).max(120).optional(),
+  preferredCurrency: z3.enum(["INR"]).optional(),
+  timezone: z3.string().trim().min(1).max(64).optional(),
+  defaultReminderDays: z3.array(z3.number().int().min(0).max(365)).min(1).max(10).optional(),
   defaultReminderTime: timeOnlySchema2.optional(),
-  telegramNotificationsEnabled: z2.boolean().optional(),
-  applyDefaultsToAll: z2.boolean().optional()
+  telegramNotificationsEnabled: z3.boolean().optional(),
+  applyDefaultsToAll: z3.boolean().optional()
 });
 app.patch("/api/me", requireAuth, async (req, res) => {
   try {
@@ -8313,9 +9285,9 @@ app.patch("/api/me", requireAuth, async (req, res) => {
     if (parsed.data.telegramNotificationsEnabled !== void 0) {
       updates.telegramNotificationsEnabled = parsed.data.telegramNotificationsEnabled;
     }
-    const [updatedUser] = await db.update(users).set(updates).where(eq6(users.id, dbUser.id)).returning();
+    const [updatedUser] = await db.update(users).set(updates).where(eq7(users.id, dbUser.id)).returning();
     if (parsed.data.applyDefaultsToAll && updatedUser) {
-      const userSubs = await db.select().from(subscriptions).where(eq6(subscriptions.userId, dbUser.id));
+      const userSubs = await db.select().from(subscriptions).where(eq7(subscriptions.userId, dbUser.id));
       for (const sub of userSubs) {
         const nextPrefs = {
           presetDays: updatedUser.defaultReminderDays,
@@ -8325,7 +9297,7 @@ app.patch("/api/me", requireAuth, async (req, res) => {
           timezone: updatedUser.timezone,
           useCustomTime: false
         };
-        await db.update(subscriptions).set({ reminderPreferences: nextPrefs, updatedAt: /* @__PURE__ */ new Date() }).where(eq6(subscriptions.id, sub.id));
+        await db.update(subscriptions).set({ reminderPreferences: nextPrefs, updatedAt: /* @__PURE__ */ new Date() }).where(eq7(subscriptions.id, sub.id));
         await syncRemindersForSubscription({
           userId: dbUser.id,
           subscriptionId: sub.id,
@@ -8346,7 +9318,7 @@ app.patch("/api/me", requireAuth, async (req, res) => {
 app.delete("/api/me", requireAuth, async (req, res) => {
   try {
     const dbUser = await resolveDbUser(req);
-    await db.delete(users).where(eq6(users.id, dbUser.id));
+    await db.delete(users).where(eq7(users.id, dbUser.id));
     res.json({ ok: true });
   } catch (err) {
     console.error("Delete account error:", err);
@@ -8450,7 +9422,7 @@ app.put("/api/subscriptions/:id", requireAuth, async (req, res) => {
       return;
     }
     const dbUser = await resolveDbUser(req);
-    const [existing] = await db.select().from(subscriptions).where(and5(eq6(subscriptions.id, id), eq6(subscriptions.userId, dbUser.id))).limit(1);
+    const [existing] = await db.select().from(subscriptions).where(and5(eq7(subscriptions.id, id), eq7(subscriptions.userId, dbUser.id))).limit(1);
     if (!existing) {
       res.status(404).json({ error: "Subscription not found." });
       return;
@@ -8475,7 +9447,7 @@ app.put("/api/subscriptions/:id", requireAuth, async (req, res) => {
       remindersEnabled: data.remindersEnabled,
       reminderPreferences: prefs,
       updatedAt: /* @__PURE__ */ new Date()
-    }).where(and5(eq6(subscriptions.id, id), eq6(subscriptions.userId, dbUser.id))).returning();
+    }).where(and5(eq7(subscriptions.id, id), eq7(subscriptions.userId, dbUser.id))).returning();
     await syncRemindersForSubscription({
       userId: dbUser.id,
       subscriptionId: updated.id,
@@ -8503,7 +9475,7 @@ app.delete("/api/subscriptions/:id", requireAuth, async (req, res) => {
       return;
     }
     const dbUser = await resolveDbUser(req);
-    const deleted = await db.delete(subscriptions).where(and5(eq6(subscriptions.id, id), eq6(subscriptions.userId, dbUser.id))).returning({ id: subscriptions.id });
+    const deleted = await db.delete(subscriptions).where(and5(eq7(subscriptions.id, id), eq7(subscriptions.userId, dbUser.id))).returning({ id: subscriptions.id });
     if (!deleted[0]) {
       res.status(404).json({ error: "Subscription not found." });
       return;
@@ -8526,13 +9498,13 @@ app.post("/api/subscriptions/:id/toggle-status", requireAuth, async (req, res) =
       return;
     }
     const dbUser = await resolveDbUser(req);
-    const [existing] = await db.select().from(subscriptions).where(and5(eq6(subscriptions.id, id), eq6(subscriptions.userId, dbUser.id))).limit(1);
+    const [existing] = await db.select().from(subscriptions).where(and5(eq7(subscriptions.id, id), eq7(subscriptions.userId, dbUser.id))).limit(1);
     if (!existing) {
       res.status(404).json({ error: "Subscription not found." });
       return;
     }
     const nextStatus = existing.status === "active" ? "paused" : "active";
-    const [updated] = await db.update(subscriptions).set({ status: nextStatus, updatedAt: /* @__PURE__ */ new Date() }).where(and5(eq6(subscriptions.id, id), eq6(subscriptions.userId, dbUser.id))).returning();
+    const [updated] = await db.update(subscriptions).set({ status: nextStatus, updatedAt: /* @__PURE__ */ new Date() }).where(and5(eq7(subscriptions.id, id), eq7(subscriptions.userId, dbUser.id))).returning();
     await syncRemindersForSubscription({
       userId: dbUser.id,
       subscriptionId: updated.id,
@@ -8559,7 +9531,7 @@ app.post("/api/subscriptions/:id/mark-renewed", requireAuth, async (req, res) =>
       return;
     }
     const dbUser = await resolveDbUser(req);
-    const [existing] = await db.select().from(subscriptions).where(and5(eq6(subscriptions.id, id), eq6(subscriptions.userId, dbUser.id))).limit(1);
+    const [existing] = await db.select().from(subscriptions).where(and5(eq7(subscriptions.id, id), eq7(subscriptions.userId, dbUser.id))).limit(1);
     if (!existing) {
       res.status(404).json({ error: "Subscription not found." });
       return;
@@ -8592,7 +9564,7 @@ app.post("/api/subscriptions/:id/mark-renewed", requireAuth, async (req, res) =>
       paymentDate,
       isDemo: existing.isDemo
     });
-    const [updated] = await db.update(subscriptions).set({ nextRenewalDate: newRenewalDate, updatedAt: /* @__PURE__ */ new Date() }).where(and5(eq6(subscriptions.id, id), eq6(subscriptions.userId, dbUser.id))).returning();
+    const [updated] = await db.update(subscriptions).set({ nextRenewalDate: newRenewalDate, updatedAt: /* @__PURE__ */ new Date() }).where(and5(eq7(subscriptions.id, id), eq7(subscriptions.userId, dbUser.id))).returning();
     await syncRemindersForSubscription({
       userId: dbUser.id,
       subscriptionId: updated.id,
@@ -8634,7 +9606,7 @@ app.get("/api/reminders", requireAuth, async (req, res) => {
       nextRetryAt: reminders.nextRetryAt,
       errorMessage: reminders.errorMessage,
       createdAt: reminders.createdAt
-    }).from(reminders).leftJoin(subscriptions, eq6(reminders.subscriptionId, subscriptions.id)).where(eq6(reminders.userId, dbUser.id)).orderBy(asc3(reminders.scheduledDateTime)).limit(200);
+    }).from(reminders).leftJoin(subscriptions, eq7(reminders.subscriptionId, subscriptions.id)).where(eq7(reminders.userId, dbUser.id)).orderBy(asc3(reminders.scheduledDateTime)).limit(200);
     res.json({
       reminders: rows.map((r) => ({
         ...r,
@@ -8658,7 +9630,7 @@ app.delete("/api/reminders/:id", requireAuth, async (req, res) => {
       return;
     }
     const dbUser = await resolveDbUser(req);
-    await db.delete(reminders).where(and5(eq6(reminders.id, id), eq6(reminders.userId, dbUser.id)));
+    await db.delete(reminders).where(and5(eq7(reminders.id, id), eq7(reminders.userId, dbUser.id)));
     res.json({ ok: true });
   } catch (err) {
     console.error("Delete reminder error:", err);
@@ -8668,7 +9640,7 @@ app.delete("/api/reminders/:id", requireAuth, async (req, res) => {
 app.get("/api/notifications", requireAuth, async (req, res) => {
   try {
     const dbUser = await resolveDbUser(req);
-    const rows = await db.select().from(notificationHistory).where(eq6(notificationHistory.userId, dbUser.id)).orderBy(desc5(notificationHistory.sentAt)).limit(150);
+    const rows = await db.select().from(notificationHistory).where(eq7(notificationHistory.userId, dbUser.id)).orderBy(desc6(notificationHistory.sentAt)).limit(150);
     res.json({
       notifications: rows.map((n) => ({
         ...n,
@@ -8683,7 +9655,7 @@ app.get("/api/notifications", requireAuth, async (req, res) => {
 app.get("/api/payments", requireAuth, async (req, res) => {
   try {
     const dbUser = await resolveDbUser(req);
-    const rows = await db.select().from(paymentHistory).where(eq6(paymentHistory.userId, dbUser.id)).orderBy(desc5(paymentHistory.createdAt)).limit(150);
+    const rows = await db.select().from(paymentHistory).where(eq7(paymentHistory.userId, dbUser.id)).orderBy(desc6(paymentHistory.createdAt)).limit(150);
     res.json({
       payments: rows.map((p) => ({
         ...p,
@@ -8705,7 +9677,7 @@ app.get("/api/telegram/status", requireAuth, async (req, res) => {
     await syncTelegramRuntimeState();
     const refreshedCfg = getTelegramEnvConfig();
     const runtime = getTelegramRuntimeState();
-    const [conn] = await db.select().from(telegramConnections).where(and5(eq6(telegramConnections.userId, dbUser.id), eq6(telegramConnections.connectionStatus, "connected"))).limit(1);
+    const [conn] = await db.select().from(telegramConnections).where(and5(eq7(telegramConnections.userId, dbUser.id), eq7(telegramConnections.connectionStatus, "connected"))).limit(1);
     res.json({
       status: {
         botConfigured: refreshedCfg.isConfigured,
@@ -8729,8 +9701,8 @@ app.get("/api/telegram/status", requireAuth, async (req, res) => {
 });
 app.post("/api/telegram/setup-webhook", requireAuth, async (req, res) => {
   try {
-    const bodySchema = z2.object({
-      baseUrl: z2.string().trim().max(300).optional()
+    const bodySchema = z3.object({
+      baseUrl: z3.string().trim().max(300).optional()
     });
     const parsed = bodySchema.safeParse(req.body ?? {});
     const targetUrl = parsed.success && parsed.data.baseUrl || resolveRequestBaseUrl(req) || void 0;
@@ -8888,9 +9860,9 @@ app.post("/api/demo/clear", requireAuth, async (req, res) => {
 });
 app.post("/api/demo/schedule-reminder", requireAuth, async (req, res) => {
   try {
-    const schema = z2.object({
-      subscriptionId: z2.number().int().positive(),
-      delayMinutes: z2.number().int().min(1).max(60)
+    const schema = z3.object({
+      subscriptionId: z3.number().int().positive(),
+      delayMinutes: z3.number().int().min(1).max(60)
     });
     const parsed = schema.safeParse(req.body);
     if (!parsed.success) {
@@ -8898,7 +9870,7 @@ app.post("/api/demo/schedule-reminder", requireAuth, async (req, res) => {
       return;
     }
     const dbUser = await resolveDbUser(req);
-    const [sub] = await db.select().from(subscriptions).where(and5(eq6(subscriptions.id, parsed.data.subscriptionId), eq6(subscriptions.userId, dbUser.id))).limit(1);
+    const [sub] = await db.select().from(subscriptions).where(and5(eq7(subscriptions.id, parsed.data.subscriptionId), eq7(subscriptions.userId, dbUser.id))).limit(1);
     if (!sub) {
       res.status(404).json({ error: "Subscription not found." });
       return;
@@ -8936,8 +9908,8 @@ app.post("/api/demo/schedule-reminder", requireAuth, async (req, res) => {
 });
 app.post("/api/demo/send-instant", requireAuth, async (req, res) => {
   try {
-    const schema = z2.object({
-      subscriptionId: z2.number().int().positive()
+    const schema = z3.object({
+      subscriptionId: z3.number().int().positive()
     });
     const parsed = schema.safeParse(req.body);
     if (!parsed.success) {
@@ -8945,12 +9917,12 @@ app.post("/api/demo/send-instant", requireAuth, async (req, res) => {
       return;
     }
     const dbUser = await resolveDbUser(req);
-    const [conn] = await db.select().from(telegramConnections).where(and5(eq6(telegramConnections.userId, dbUser.id), eq6(telegramConnections.connectionStatus, "connected"))).limit(1);
+    const [conn] = await db.select().from(telegramConnections).where(and5(eq7(telegramConnections.userId, dbUser.id), eq7(telegramConnections.connectionStatus, "connected"))).limit(1);
     if (!conn) {
       res.status(400).json({ error: "Connect your Telegram account first to send a real instant reminder." });
       return;
     }
-    const [sub] = await db.select().from(subscriptions).where(and5(eq6(subscriptions.id, parsed.data.subscriptionId), eq6(subscriptions.userId, dbUser.id))).limit(1);
+    const [sub] = await db.select().from(subscriptions).where(and5(eq7(subscriptions.id, parsed.data.subscriptionId), eq7(subscriptions.userId, dbUser.id))).limit(1);
     if (!sub) {
       res.status(404).json({ error: "Subscription not found." });
       return;
@@ -9018,8 +9990,8 @@ app.get("/api/ai/insights", requireAuth, async (req, res) => {
 });
 app.post("/api/ai/ask", requireAuth, async (req, res) => {
   try {
-    const schema = z2.object({
-      question: z2.string().trim().min(2).max(500)
+    const schema = z3.object({
+      question: z3.string().trim().min(2).max(500)
     });
     const parsed = schema.safeParse(req.body);
     if (!parsed.success) {
@@ -9028,7 +10000,7 @@ app.post("/api/ai/ask", requireAuth, async (req, res) => {
     }
     const dbUser = await resolveDbUser(req);
     const items = await fetchUserSubscriptions(dbUser.id);
-    const payRows = await db.select().from(paymentHistory).where(eq6(paymentHistory.userId, dbUser.id)).orderBy(desc5(paymentHistory.createdAt)).limit(100);
+    const payRows = await db.select().from(paymentHistory).where(eq7(paymentHistory.userId, dbUser.id)).orderBy(desc6(paymentHistory.createdAt)).limit(100);
     const payments = payRows.map((p) => ({
       ...p,
       createdAt: p.createdAt.toISOString()
@@ -9091,6 +10063,7 @@ app.get("/api/export/csv", requireAuth, async (req, res) => {
   }
 });
 registerExpenseRoutes(app);
+registerAdminRoutes(app);
 app.use((err, _req, res, _next) => {
   console.error("Unhandled API error:", err);
   if (res.headersSent) return;

@@ -2,6 +2,7 @@ import { eq } from 'drizzle-orm';
 import { db } from '../db/index.ts';
 import { telegramConnections, users } from '../db/schema.ts';
 import { DEFAULT_PRESET_DAYS, DEFAULT_REMINDER_TIME, DEFAULT_TIMEZONE } from '../shared/calculations.ts';
+import { isOwnerAdminEmail } from '../shared/admin.ts';
 
 export async function getOrCreateUser(params: {
   uid: string;
@@ -93,6 +94,7 @@ export async function getUserProfileWithTelegram(userId: number) {
       telegramNotificationsEnabled: user.telegramNotificationsEnabled,
       telegramUsername: conn?.connectionStatus === 'connected' ? conn.telegramUsername : null,
       telegramConnectedAt: conn?.connectionStatus === 'connected' ? conn.connectedAt.toISOString() : null,
+      isAdmin: isOwnerAdminEmail(user.email),
       createdAt: user.createdAt.toISOString(),
       updatedAt: user.updatedAt.toISOString(),
     };

@@ -31,8 +31,10 @@ import {
   EyeOff,
   Command,
   MoreHorizontal,
+  ShieldCheck,
 } from 'lucide-react';
 import { auth, authFetch, logOut } from './lib/firebase.ts';
+import { isOwnerAdminEmail } from './shared/admin.ts';
 import { calculateDashboardSummary } from './shared/calculations.ts';
 import type {
   BudgetConfig,
@@ -79,6 +81,7 @@ import { BudgetPlannerView } from './views/BudgetPlannerView.tsx';
 import { ExpenseAnalyticsView } from './views/ExpenseAnalyticsView.tsx';
 import { SmartAlertsView } from './views/SmartAlertsView.tsx';
 import { ExpenseAssistantView } from './views/ExpenseAssistantView.tsx';
+import { AdminView } from './views/AdminView.tsx';
 import { MobileFeatureHub, MobileQuickAddSheet } from './components/MobileHub.tsx';
 import { useExperience } from './components/ExperienceProvider.tsx';
 import { formatCurrencyFromPaise } from './shared/calculations.ts';
@@ -138,7 +141,8 @@ type NavTab =
   | 'telegram'
   | 'notifications'
   | 'ai'
-  | 'settings';
+  | 'settings'
+  | 'admin';
 
 const EXPENSE_SIDEBAR_ITEMS: Array<{ id: NavTab; label: string; shortLabel: string; icon: React.ComponentType<{ className?: string }> }> = [
   { id: 'exp-dashboard', label: 'Expense Overview', shortLabel: 'Overview', icon: Wallet },
@@ -1320,8 +1324,12 @@ export default function App() {
     .join('')
     .toUpperCase() || 'YR';
 
+  const isOwnerAdmin = Boolean(profile?.isAdmin && isOwnerAdminEmail(firebaseUser?.email));
+
   const activeNavLabel =
-    [...EXPENSE_SIDEBAR_ITEMS, ...SIDEBAR_ITEMS].find((i) => i.id === activeTab)?.label ?? 'Dashboard';
+    activeTab === 'admin' && isOwnerAdmin
+      ? 'Admin Console'
+      : [...EXPENSE_SIDEBAR_ITEMS, ...SIDEBAR_ITEMS].find((i) => i.id === activeTab)?.label ?? 'Dashboard';
 
   return (
     <div className={`min-h-screen bg-[#F6F8FB] dark:bg-[#0B1120] text-slate-900 dark:text-slate-100 flex ${privacyBlur ? 'privacy-blur' : ''}`}>
@@ -1439,7 +1447,26 @@ export default function App() {
           )}
         </nav>
 
-        <div className="p-3 border-t border-slate-100 dark:border-slate-800/80">
+        <div className="p-3 border-t border-slate-100 dark:border-slate-800/80 space-y-1.5">
+          {isOwnerAdmin && (
+            <button
+              type="button"
+              onClick={() => setActiveTab('admin')}
+              className={`w-full flex items-center justify-between gap-2 px-3.5 py-2.5 rounded-xl text-[13px] font-bold transition-colors ${
+                activeTab === 'admin'
+                  ? 'bg-slate-900 dark:bg-blue-600 text-white shadow-xs'
+                  : 'bg-emerald-50/80 dark:bg-emerald-950/30 text-emerald-700 dark:text-emerald-300 border border-emerald-200/80 dark:border-emerald-900/60 hover:bg-emerald-100/80 dark:hover:bg-emerald-950/50'
+              }`}
+            >
+              <span className="flex items-center gap-2.5">
+                <ShieldCheck className="w-4 h-4 shrink-0" />
+                Admin Console
+              </span>
+              <span className="text-[9px] font-extrabold uppercase tracking-wider px-1.5 py-0.5 rounded bg-emerald-600 text-white">
+                Owner
+              </span>
+            </button>
+          )}
           <button
             type="button"
             onClick={() => void handleLogout()}
@@ -1821,6 +1848,13 @@ export default function App() {
             />
           ) : activeTab === 'ai' ? (
             <AiAssistantView insights={aiInsights} />
+          ) : activeTab === 'admin' && isOwnerAdmin ? (
+            <AdminView
+              ownerEmail={effectiveProfile.email}
+              darkMode={darkMode}
+              onNotify={pushToast}
+              onRefreshApp={refreshLight}
+            />
           ) : (
             <SettingsView
               profile={effectiveProfile}
@@ -1986,6 +2020,7 @@ export default function App() {
         onTogglePrivacy={() => setPrivacyBlur((v) => !v)}
         darkMode={darkMode}
         onToggleDarkMode={() => setDarkMode((v) => !v)}
+        isOwnerAdmin={isOwnerAdmin}
       />
 
       {/* Mobile Quick Add Action Sheet */}
@@ -2137,6 +2172,16 @@ export default function App() {
             group: 'Subscription Tracker',
             onSelect: () => setActiveTab(item.id),
           })),
+          ...(isOwnerAdmin
+            ? [
+                {
+                  id: 'nav-admin-console',
+                  label: 'Owner Admin Console',
+                  group: 'Admin',
+                  onSelect: () => setActiveTab('admin'),
+                },
+              ]
+            : []),
         ]}
       />
       <ShortcutsCheatSheetModal

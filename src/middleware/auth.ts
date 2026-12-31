@@ -1,5 +1,6 @@
 import type { Request, Response, NextFunction } from 'express';
 import { verifyFirebaseIdToken, type VerifiedFirebaseUser } from '../lib/firebase-admin.ts';
+import { isOwnerAdminEmail } from '../shared/admin.ts';
 
 export interface AuthRequest extends Request {
   user?: VerifiedFirebaseUser;
@@ -31,4 +32,18 @@ export const requireAuth = async (
     res.status(401).json({ error: 'Unauthorized: Invalid or expired session.' });
     return;
   }
+};
+
+export const requireAdmin = (
+  req: AuthRequest,
+  res: Response,
+  next: NextFunction,
+): void => {
+  if (!req.user || !isOwnerAdminEmail(req.user.email)) {
+    res.status(403).json({
+      error: 'Forbidden: Admin access is restricted strictly to the owner account.',
+    });
+    return;
+  }
+  next();
 };

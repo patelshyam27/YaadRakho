@@ -17,6 +17,7 @@ import {
   Receipt,
   Send,
   Settings,
+  ShieldCheck,
   ShoppingBag,
   Sparkles,
   Wallet,
@@ -44,6 +45,7 @@ export interface MobileHubProps {
   onTogglePrivacy: () => void;
   darkMode: boolean;
   onToggleDarkMode: () => void;
+  isOwnerAdmin?: boolean;
 }
 
 interface HubItem {
@@ -171,6 +173,7 @@ export function MobileFeatureHub({
   onTogglePrivacy,
   darkMode,
   onToggleDarkMode,
+  isOwnerAdmin = false,
 }: MobileHubProps) {
   const go = (tab: string) => {
     onNavigate(tab);
@@ -388,6 +391,29 @@ export function MobileFeatureHub({
 
               {/* Settings, Sounds & Account */}
               <div className="space-y-2 pb-3">
+                {isOwnerAdmin && (
+                  <button
+                    type="button"
+                    onClick={() => go('admin')}
+                    className="interactive-press w-full flex items-center justify-between gap-3 rounded-2xl bg-slate-900 dark:bg-blue-600/20 border border-slate-800 dark:border-blue-500/40 p-3.5 text-left"
+                  >
+                    <div className="flex items-center gap-3 min-w-0">
+                      <div className="w-9 h-9 rounded-xl bg-emerald-500/20 text-emerald-400 flex items-center justify-center shrink-0">
+                        <ShieldCheck className="w-4 h-4" />
+                      </div>
+                      <div className="min-w-0">
+                        <p className="text-xs font-bold text-white">
+                          Owner Admin Console
+                        </p>
+                        <p className="text-[10.5px] text-slate-300">
+                          Users, global ledgers, Telegram broadcast &amp; DB tools
+                        </p>
+                      </div>
+                    </div>
+                    <ChevronRight className="w-4 h-4 text-slate-300 shrink-0" />
+                  </button>
+                )}
+
                 <button
                   type="button"
                   onClick={() => go('settings')}

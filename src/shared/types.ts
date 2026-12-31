@@ -36,6 +36,7 @@ export interface UserProfile {
   telegramNotificationsEnabled: boolean;
   telegramUsername?: string | null;
   telegramConnectedAt?: string | null;
+  isAdmin?: boolean;
   createdAt: string;
   updatedAt: string;
 }

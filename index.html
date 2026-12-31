@@ -1,5 +1,5 @@
 <!doctype html>
-<html lang="en">
+<html lang="en-IN">
   <head>
     <meta charset="UTF-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1.0" />
@@ -11,10 +11,12 @@
     />
     <meta
       name="keywords"
-      content="expense tracker, subscription tracker, budget planner, safe to spend, renewal alerts, telegram bot finance, recurring bills tracker, personal finance India, INR expense tracker, student budget app, google calendar renewal reminders"
+      content="YaadRakho, expense tracker India, INR budget planner, subscription tracker, safe to spend calculator, Telegram expense bot, Google Calendar renewal sync, recurring bills tracker, student budget app, overspending alert"
     />
-    <meta name="robots" content="index, follow, max-image-preview:large, max-snippet:-1" />
+    <meta name="robots" content="index, follow, max-image-preview:large, max-snippet:-1, max-video-preview:-1" />
+    <meta name="googlebot" content="index, follow, max-image-preview:large, max-snippet:-1, max-video-preview:-1" />
     <meta name="author" content="YaadRakho" />
+    <meta name="publisher" content="YaadRakho" />
     <meta name="application-name" content="YaadRakho" />
     <meta name="theme-color" content="#2563EB" id="dynamic-theme-color" />
     <meta name="mobile-web-app-capable" content="yes" />
@@ -22,6 +24,11 @@
     <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent" />
     <meta name="apple-mobile-web-app-title" content="YaadRakho" />
     <link rel="apple-touch-icon" href="/apple-touch-icon.png" />
+
+    <!-- International & Generative Engine Discovery Links -->
+    <link rel="alternate" hreflang="en-IN" href="https://yaad-rakho.vercel.app/" />
+    <link rel="alternate" hreflang="x-default" href="https://yaad-rakho.vercel.app/" />
+    <link rel="alternate" type="text/plain" title="LLMs.txt Knowledge Summary" href="/llms.txt" />
 
     <!-- OpenGraph Social Cards -->
     <meta property="og:type" content="website" />
@@ -33,7 +40,9 @@
       content="Track daily INR expenses, monthly budgets, Safe-to-Spend limits, and recurring subscriptions with live Telegram bot alerts and Google Calendar sync."
     />
     <meta property="og:image" content="https://yaad-rakho.vercel.app/pwa-512x512.png" />
-    <meta property="og:image:alt" content="YaadRakho Expense and Subscription Tracker" />
+    <meta property="og:image:width" content="512" />
+    <meta property="og:image:height" content="512" />
+    <meta property="og:image:alt" content="YaadRakho INR Expense, Budget & Subscription Tracker Logo" />
 
     <!-- Twitter / X Cards -->
     <meta name="twitter:card" content="summary_large_image" />
@@ -43,6 +52,7 @@
       content="Track daily INR expenses, monthly budgets, Safe-to-Spend limits, and recurring subscriptions with live Telegram bot alerts and Google Calendar sync."
     />
     <meta name="twitter:image" content="https://yaad-rakho.vercel.app/pwa-512x512.png" />
+    <meta name="twitter:image:alt" content="YaadRakho INR Expense, Budget & Subscription Tracker" />
 
     <!-- Dynamic Canonical & OG URL -->
     <script>
@@ -59,54 +69,147 @@
       })();
     </script>
 
-    <!-- Schema.org Structured Data: WebApplication -->
+    <!-- Schema.org Structured Data: Organization & WebPage Speakable (SEO + GEO + AEO) -->
     <script type="application/ld+json">
       {
         "@context": "https://schema.org",
-        "@type": "WebApplication",
-        "name": "YaadRakho",
-        "url": "https://yaad-rakho.vercel.app/",
-        "applicationCategory": "FinanceApplication",
-        "operatingSystem": "All",
-        "inLanguage": "en-IN",
-        "description": "Track daily INR expenses, monthly budgets, Safe-to-Spend limits, and recurring subscriptions with live Telegram bot alerts and Google Calendar sync.",
-        "featureList": [
-          "Daily, weekly, monthly, and yearly expense tracking in INR",
-          "Monthly and category budgets with proactive overspending alerts",
-          "Safe-to-Spend balance accounting for upcoming subscriptions and recurring bills",
-          "Rule-based Can I Afford It purchase checker and Smart Assistant",
-          "Subscription renewal tracker with Google Calendar OAuth sync and .ics export",
-          "Interactive ATM receipt printer, floating category bubbles, cash counter, and scratch card rewards",
-          "Two-way interactive Telegram bot with 35+ commands and quick text logging",
-          "Formula-safe CSV export from web and Telegram"
-        ],
-        "offers": {
-          "@type": "Offer",
-          "price": "0",
-          "priceCurrency": "INR"
-        }
+        "@graph": [
+          {
+            "@type": "Organization",
+            "@id": "https://yaad-rakho.vercel.app/#organization",
+            "name": "YaadRakho",
+            "url": "https://yaad-rakho.vercel.app/",
+            "logo": "https://yaad-rakho.vercel.app/pwa-512x512.png",
+            "sameAs": [
+              "https://t.me/yaadrakho_web_bot"
+            ]
+          },
+          {
+            "@type": "WebSite",
+            "@id": "https://yaad-rakho.vercel.app/#website",
+            "url": "https://yaad-rakho.vercel.app/",
+            "name": "YaadRakho",
+            "inLanguage": "en-IN",
+            "publisher": {
+              "@id": "https://yaad-rakho.vercel.app/#organization"
+            }
+          },
+          {
+            "@type": "WebPage",
+            "@id": "https://yaad-rakho.vercel.app/#webpage",
+            "url": "https://yaad-rakho.vercel.app/",
+            "name": "YaadRakho – INR Expense, Budget & Subscription Tracker",
+            "isPartOf": {
+              "@id": "https://yaad-rakho.vercel.app/#website"
+            },
+            "about": {
+              "@id": "https://yaad-rakho.vercel.app/#webapp"
+            },
+            "description": "Track daily INR expenses, monthly budgets, Safe-to-Spend limits, and recurring subscriptions with live Telegram bot alerts and Google Calendar sync.",
+            "speakable": {
+              "@type": "SpeakableSpecification",
+              "cssSelector": ["#quick-answers", "#faq", ".aeo-answer"]
+            }
+          },
+          {
+            "@type": "WebApplication",
+            "@id": "https://yaad-rakho.vercel.app/#webapp",
+            "name": "YaadRakho",
+            "url": "https://yaad-rakho.vercel.app/",
+            "applicationCategory": "FinanceApplication",
+            "operatingSystem": "All",
+            "inLanguage": "en-IN",
+            "isAccessibleForFree": true,
+            "screenshot": "https://yaad-rakho.vercel.app/pwa-512x512.png",
+            "keywords": "INR expense tracker, Safe to Spend calculator, subscription renewal reminder, Telegram finance bot, Google Calendar sync",
+            "publisher": {
+              "@id": "https://yaad-rakho.vercel.app/#organization"
+            },
+            "description": "Track daily INR expenses, monthly budgets, Safe-to-Spend limits, and recurring subscriptions with live Telegram bot alerts and Google Calendar sync.",
+            "featureList": [
+              "Daily, weekly, monthly, and yearly expense tracking in INR",
+              "Monthly and category budgets with proactive overspending alerts",
+              "Safe-to-Spend balance accounting for upcoming subscriptions and recurring bills",
+              "Rule-based Can I Afford It purchase checker and Smart Assistant",
+              "Subscription renewal tracker with Google Calendar OAuth sync and .ics export",
+              "Interactive ATM receipt printer, floating category bubbles, cash counter, and scratch card rewards",
+              "Two-way interactive Telegram bot with 35+ commands and quick text logging",
+              "Formula-safe CSV export from web and Telegram"
+            ],
+            "offers": {
+              "@type": "Offer",
+              "price": "0",
+              "priceCurrency": "INR"
+            }
+          }
+        ]
       }
     </script>
 
-    <!-- Schema.org Structured Data: Product Walkthrough Video -->
+    <!-- Schema.org Structured Data: HowTo (AEO Featured Snippet) -->
+    <script type="application/ld+json">
+      {
+        "@context": "https://schema.org",
+        "@type": "HowTo",
+        "name": "How to Prevent Overspending & Track Subscriptions in YaadRakho",
+        "description": "Set up INR expense tracking, Safe-to-Spend protection, Google Calendar renewal dates, and two-way Telegram alerts in under two minutes.",
+        "totalTime": "PT2M",
+        "step": [
+          {
+            "@type": "HowToStep",
+            "position": 1,
+            "name": "Sign in to your private workspace",
+            "text": "Create a free account with Google Sign-In or Email and Password to unlock your isolated PostgreSQL workspace."
+          },
+          {
+            "@type": "HowToStep",
+            "position": 2,
+            "name": "Set your monthly INR budget and recurring bills",
+            "text": "Enter your monthly budget and active subscriptions so YaadRakho reserves upcoming renewals and calculates your true Safe-to-Spend balance."
+          },
+          {
+            "@type": "HowToStep",
+            "position": 3,
+            "name": "Sync renewal dates with Google Calendar",
+            "text": "Add subscription renewal dates directly to Google Calendar or export an .ics schedule for all upcoming bills."
+          },
+          {
+            "@type": "HowToStep",
+            "position": 4,
+            "name": "Pair the @yaadrakho_web_bot on Telegram",
+            "text": "Click Connect Telegram to generate a one-time link, tap Start, and log expenses with natural messages like 250 pizza or run /canibuy."
+          }
+        ]
+      }
+    </script>
+
+    <!-- Schema.org Structured Data: Product Commercial Video -->
     <script type="application/ld+json">
       {
         "@context": "https://schema.org",
         "@type": "VideoObject",
-        "name": "YaadRakho 2:45 Guided Product Walkthrough",
-        "description": "Interactive voiceover demo covering YaadRakho daily expense tracking, ATM receipt printer, Safe-to-Spend engine, Can I Afford It checker, Google Calendar sync, Telegram bot commands, and visual analytics.",
+        "name": "YaadRakho 54-Second Product Commercial",
+        "description": "54-second motion-graphic product ad covering YaadRakho daily expense tracking, ATM receipt printer, Safe-to-Spend engine, Google Calendar sync, Telegram bot commands, and live visual rewards.",
         "thumbnailUrl": "https://yaad-rakho.vercel.app/pwa-512x512.png",
-        "uploadDate": "2026-12-27T00:00:00Z",
-        "duration": "PT2M45S"
+        "uploadDate": "2026-12-30T00:00:00Z",
+        "duration": "PT54S"
       }
     </script>
 
-    <!-- Schema.org Structured Data: FAQPage -->
+    <!-- Schema.org Structured Data: FAQPage (AEO + GEO) -->
     <script type="application/ld+json">
       {
         "@context": "https://schema.org",
         "@type": "FAQPage",
         "mainEntity": [
+          {
+            "@type": "Question",
+            "name": "What is YaadRakho?",
+            "acceptedAnswer": {
+              "@type": "Answer",
+              "text": "YaadRakho is a free INR daily expense tracker, monthly budget planner, Safe-to-Spend calculator, and recurring subscription renewal manager with a two-way Telegram bot and Google Calendar sync."
+            }
+          },
           {
             "@type": "Question",
             "name": "How is Safe to Spend calculated in YaadRakho?",
@@ -129,6 +232,14 @@
             "acceptedAnswer": {
               "@type": "Answer",
               "text": "Sign in to YaadRakho, open Telegram Alerts, and click Connect Telegram to generate a single-use deep link. Tap Start inside Telegram to pair your account and choose between Expense Tracker and Subscription Tracker."
+            }
+          },
+          {
+            "@type": "Question",
+            "name": "Does YaadRakho sync renewal dates with Google Calendar?",
+            "acceptedAnswer": {
+              "@type": "Answer",
+              "text": "Yes. From the Calendar view, you can export all upcoming subscription renewals as a universal .ics file or add renewal reminders directly into Google Calendar."
             }
           },
           {
@@ -161,6 +272,26 @@
   </head>
   <body class="bg-[#F6F8FB] text-slate-900 dark:bg-[#0B1120] dark:text-slate-100 antialiased">
     <div id="root"></div>
+    <noscript>
+      <main style="max-width:780px;margin:40px auto;padding:24px;font-family:sans-serif;line-height:1.6;">
+        <h1>YaadRakho – INR Expense, Budget &amp; Subscription Tracker</h1>
+        <p>
+          YaadRakho helps individuals and students in India track daily INR expenses, protect monthly budgets with Safe-to-Spend math, and receive automated Telegram renewal reminders and Google Calendar events before money is debited.
+        </p>
+        <h2>How Safe-to-Spend Works</h2>
+        <p>
+          Safe-to-Spend = Monthly Budget - Recorded Expenses - Reserved Upcoming Subscriptions &amp; Recurring Bills. Safe Daily Limit divides that balance across the remaining days in your period.
+        </p>
+        <h2>Core Capabilities</h2>
+        <ul>
+          <li>Daily INR expense logging across UPI, Cash, Cards, Net Banking &amp; Wallet</li>
+          <li>Can I Afford It? GREEN / YELLOW / RED purchase decision engine</li>
+          <li>Subscription renewal alerts (30d, 15d, 7d, 5d, 3d, 2d, 1d, same day, custom date/time)</li>
+          <li>Two-way Telegram bot (@yaadrakho_web_bot) supporting natural text like "250 pizza" and /canibuy, /budget, /dates, /export</li>
+          <li>Google Calendar quick-add, .ics calendar export, and formula-safe CSV downloads</li>
+        </ul>
+      </main>
+    </noscript>
     <script type="module" src="/src/main.tsx"></script>
   </body>
 </html>

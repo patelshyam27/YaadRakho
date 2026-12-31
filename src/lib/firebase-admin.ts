@@ -5,6 +5,7 @@ import { createRemoteJWKSet, jwtVerify } from 'jose';
 export interface VerifiedFirebaseUser {
   uid: string;
   email?: string;
+  emailVerified?: boolean;
   name?: string;
   picture?: string;
 }
@@ -53,6 +54,7 @@ export async function verifyFirebaseIdToken(token: string): Promise<VerifiedFire
   return {
     uid: payload.sub,
     email: typeof payload['email'] === 'string' ? payload['email'] : undefined,
+    emailVerified: payload['email_verified'] === true,
     name: typeof payload['name'] === 'string' ? payload['name'] : undefined,
     picture: typeof payload['picture'] === 'string' ? payload['picture'] : undefined,
   };

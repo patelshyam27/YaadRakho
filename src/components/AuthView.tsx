@@ -168,6 +168,10 @@ Sent directly as a formula-safe Telegram document.`,
 
 const FAQ_ITEMS = [
   {
+    q: 'What is YaadRakho?',
+    a: 'YaadRakho is a free INR daily expense tracker, monthly budget planner, Safe-to-Spend calculator, and recurring subscription renewal manager with a two-way Telegram bot and Google Calendar sync.',
+  },
+  {
     q: 'How is Safe to Spend calculated in YaadRakho?',
     a: 'YaadRakho subtracts your recorded expenses and all unpaid upcoming subscriptions and recurring bills inside the current budget period from your monthly budget, then divides by the remaining days to compute your Safe Daily Limit.',
   },
@@ -180,16 +184,16 @@ const FAQ_ITEMS = [
     a: 'Sign in to YaadRakho, open Telegram Alerts, and click Connect Telegram to generate a single-use deep link. Tap Start inside Telegram to pair your account and choose between Expense Tracker and Subscription Tracker.',
   },
   {
+    q: 'Does YaadRakho sync renewal dates with Google Calendar?',
+    a: 'Yes. From the Calendar view, you can export all upcoming subscription renewals as a universal .ics file or add renewal reminders directly into Google Calendar.',
+  },
+  {
     q: 'Does YaadRakho send real automated reminders?',
     a: 'Yes. A server-side scheduler checks pending subscription reminders and scheduled daily, weekly, and monthly expense reports every 15 seconds against PostgreSQL and delivers them via the official Telegram Bot API.',
   },
   {
     q: 'Can I log expenses and manage subscriptions without opening the website?',
     a: 'Yes. Send quick messages like "250 pizza" to log an expense, run /canibuy 1500 headphones to check affordability, or open the clean two-level /menu to manage both Expense Tracker and Subscription Tracker right in Telegram.',
-  },
-  {
-    q: 'What is the difference between pausing a plan and cancelling it?',
-    a: 'Pausing a subscription inside YaadRakho removes it from your monthly burn calculation and stops Telegram reminders. You should still cancel automatic billing directly with the service provider when you want charges to stop.',
   },
 ];
 
@@ -300,7 +304,7 @@ export function AuthView({
                       href="#demo-video"
                       className="inline-flex items-center gap-2 px-5 py-3.5 rounded-xl border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-900 hover:bg-slate-50 dark:hover:bg-slate-800 text-slate-800 dark:text-slate-200 text-sm font-semibold transition-colors whitespace-nowrap"
                     >
-                      Watch 2:45 Demo Video
+                      Watch 54s Brand Film
                     </a>
                   </div>
 
@@ -407,16 +411,16 @@ export function AuthView({
         >
           <div className="max-w-2xl mb-8">
             <p className="text-xs font-semibold uppercase tracking-[0.14em] text-blue-600 dark:text-blue-400">
-              Guided Video Walkthrough · 02:45
+              Official Commercial Film · 00:54
             </p>
             <h2
               id="demo-video-heading"
               className="mt-2 text-3xl sm:text-4xl font-extrabold tracking-tight text-slate-950 dark:text-white text-balance"
             >
-              See every YaadRakho function in action with voiceover
+              Watch YaadRakho in under a minute
             </h2>
             <p className="mt-2.5 text-sm sm:text-base text-slate-600 dark:text-slate-400 leading-relaxed">
-              Press play for a narrated 2 minute 45 second animated widget walkthrough covering daily expenses, Safe-to-Spend math, ATM receipts, Google Calendar sync, Telegram bot commands, floating bubbles, and exports.
+              Play our broadcast-style product spot with calm male voiceover, optional mic/MP3 narration, sound cues, and animated motion graphics covering Safe-to-Spend math, ATM receipts, Google Calendar sync, and Telegram automation.
             </p>
           </div>
           <LandingDemoVideo onGetStarted={() => openAuth('register')} />
@@ -974,6 +978,49 @@ export function AuthView({
                 })}
               </div>
             </div>
+          </div>
+        </section>
+
+        {/* Quick Answers & Knowledge Summary (AEO & GEO) */}
+        <section id="quick-answers" className="w-full max-w-7xl mx-auto px-6 pt-20 pb-4">
+          <div className="max-w-2xl">
+            <p className="text-xs font-semibold uppercase tracking-[0.14em] text-blue-600 dark:text-blue-400">
+              Quick Reference
+            </p>
+            <h2 className="mt-2 text-2xl sm:text-3xl font-extrabold tracking-tight text-slate-950 dark:text-white">
+              How YaadRakho works at a glance
+            </h2>
+          </div>
+
+          <div className="mt-8 grid grid-cols-1 md:grid-cols-2 lg:grid-cols-4 gap-5">
+            {[
+              {
+                q: 'What is YaadRakho?',
+                a: 'YaadRakho is a free INR expense tracker, monthly budget planner, and subscription renewal reminder web app built for Indian Rupee (₹) workflows with Firebase Auth isolation.',
+              },
+              {
+                q: 'How is Safe-to-Spend computed?',
+                a: 'Safe-to-Spend = Monthly Budget minus Recorded Expenses minus Reserved Upcoming Subscriptions & Recurring Bills. Dividing by remaining days sets your Safe Daily Limit.',
+              },
+              {
+                q: 'How do Telegram & Calendar work?',
+                a: 'Pair @yaadrakho_web_bot with a one-time link to log expenses via text ("250 pizza"), check /canibuy, receive 15-second scheduler alerts, and sync renewals to Google Calendar.',
+              },
+              {
+                q: 'What does YaadRakho cost?',
+                a: '₹0 INR. YaadRakho runs deterministically on PostgreSQL + Drizzle ORM with the official Telegram Bot API and exports formula-safe CSV spreadsheets anytime.',
+              },
+            ].map((card) => (
+              <article
+                key={card.q}
+                className="rounded-2xl bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 p-5 space-y-2"
+              >
+                <h3 className="text-sm font-bold text-slate-950 dark:text-white">{card.q}</h3>
+                <p className="aeo-answer text-xs sm:text-[13px] text-slate-600 dark:text-slate-300 leading-relaxed">
+                  {card.a}
+                </p>
+              </article>
+            ))}
           </div>
         </section>
 

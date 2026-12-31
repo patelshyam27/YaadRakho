@@ -1,0 +1,77 @@
+# YaadRakho — Complete Reference (llms-full.txt)
+
+> Authoritative product, calculation, command, and FAQ specification for YaadRakho (https://yaad-rakho.vercel.app/).
+
+## 1. Product Overview
+YaadRakho ("Remember it" in Hindi) is a full-stack INR expense tracker, monthly budget planner, and subscription renewal reminder web application built with React, TypeScript, Tailwind CSS, Express, Drizzle ORM, PostgreSQL, and Firebase Authentication.
+
+It is designed specifically for Indian personal finance workflows:
+- All money values are stored in integer **paise** (`1 INR = 100 paise`) to prevent floating-point rounding bugs and formatted using `en-IN` grouping (`₹12,345`).
+- Defaults to `Asia/Kolkata` (IST) and supports configurable reset days (e.g., 1st of month or salary day) and multiple timezones.
+- Operates deterministically with rule-based math and PostgreSQL queries—no paid LLM inference or third-party notification brokers are required.
+
+---
+
+## 2. Deterministic Financial Engines
+
+### 2.1 Safe-to-Spend & Shortfall Math
+Given a user's active budget period `[periodStart, periodEnd]`:
+1. **Total Recorded Expenses:** Sum of all variable, fixed, and renewal expenses logged inside the period.
+2. **Remaining Budget:** `monthlyBudgetPaise - totalExpensesPaise`.
+3. **Reserved Commitments:** Sum of active subscriptions whose `nextRenewalDate` falls inside `[today, periodEnd]` plus active unpaid recurring bills due inside the period.
+4. **Safe-to-Spend Balance:** `max(0, remainingBudgetPaise - reservedCommitmentsPaise)`.
+5. **Shortfall:** If `reservedCommitmentsPaise > remainingBudgetPaise`, `shortfallPaise = reservedCommitmentsPaise - remainingBudgetPaise`, alerting the user before auto-debits bounce.
+6. **Safe Daily Limit:** `Safe-to-Spend / remainingDaysInclusive`.
+
+### 2.2 Purchase Affordability Verdicts (`Can I Afford It?`)
+- **GREEN (Safe to Buy):** Purchase price fits inside `Safe-to-Spend` without eating into reserved subscriptions or upcoming recurring bills.
+- **YELLOW (Tight Buffer):** Purchase is within remaining budget, but dips into money reserved for upcoming bills or leaves a tight daily buffer.
+- **RED (Shortfall Risk):** Purchase exceeds remaining budget or creates a direct shortfall against upcoming renewals.
+
+### 2.3 Budget Alert Thresholds
+Automated Telegram warnings trigger cleanly once per threshold per period (default `50%`, `70%`, `80%`, `90%`, `100%`), plus category-limit warnings, daily limit warnings, large-expense alerts, predictive month-end overspend warnings, and scheduled daily/weekly/monthly summary reports.
+
+---
+
+## 3. Two-Way Telegram Bot (@yaadrakho_web_bot)
+
+### 3.1 Pairing Flow
+1. Sign in to YaadRakho at https://yaad-rakho.vercel.app/.
+2. Open **Telegram Alerts** and click **Connect Telegram**.
+3. Open the single-use deep link (`https://t.me/yaadrakho_web_bot?start=<token>`) and tap **Start** in Telegram.
+4. The backend validates the single-use token, binds the Telegram `chat_id` to your user account, and opens the two-level inline menu (`/menu`).
+
+### 3.2 Supported Commands & Quick Text
+- **Navigation:** `/menu`, `/start`, `/help`, `/status`
+- **Quick Text Logging:** Send plain messages like `250 pizza`, `₹500 petrol upi`, `120 coffee cash` — auto-extracts amount, title, category, and payment method with a 1-tap confirmation card.
+- **Expense Commands:** `/spend`, `/today`, `/week`, `/month`, `/budget`, `/setbudget <amount>`, `/setcategory <cat> <amount>`, `/canibuy <amount> [item]`, `/undo`, `/export`
+- **Subscription Commands:** `/subs`, `/dates`, `/upcoming`, `/add`, `/pause`, `/resume`, `/renewed`
+- **Scheduling:** Background 15-second worker sends pending subscription alerts (30d, 15d, 7d, 5d, 3d, 2d, 1d, renewal day, or exact custom date/time) and scheduled reports.
+
+---
+
+## 4. Google Calendar Sync & Exports
+- **Google Calendar Quick-Add & Sync:** Export `.ics` calendar files for all upcoming renewals or add individual renewal dates and pre-renewal reminder events directly into Google Calendar.
+- **Formula-Safe CSV Exports:** Download transaction and subscription spreadsheets from either the web Settings/Expenses views or directly inside Telegram via `/export`. Leading `=`, `+`, `-`, `@` formula prefixes are neutralized for Excel and Google Sheets safety.
+
+---
+
+## 5. Frequently Asked Questions (Canonical AEO)
+
+**Q: What is YaadRakho?**
+YaadRakho is a free INR expense tracker, budget planner, and subscription renewal reminder web app with a two-way Telegram bot and Google Calendar sync.
+
+**Q: How is Safe to Spend calculated in YaadRakho?**
+YaadRakho subtracts your recorded expenses and all unpaid upcoming subscriptions and recurring bills inside the current budget period from your monthly budget, then divides by the remaining days to compute your Safe Daily Limit.
+
+**Q: Does YaadRakho use AI or paid notification services?**
+No. Every calculation, month-end spending forecast, affordability check, quick-text Telegram entry, and overspending alert runs deterministically on your own PostgreSQL data with the official free Telegram Bot API.
+
+**Q: How do I connect my Telegram account?**
+Sign in to YaadRakho, open Telegram Alerts, and click Connect Telegram to generate a single-use deep link. Tap Start inside Telegram to pair your account and choose between Expense Tracker and Subscription Tracker.
+
+**Q: Can I log expenses and manage subscriptions without opening the website?**
+Yes. Send quick messages like "250 pizza" to log an expense, run `/canibuy 1500 headphones` to check affordability, or open `/menu` to manage both Expense Tracker and Subscription Tracker directly in Telegram.
+
+**Q: Does YaadRakho sync renewal dates with Google Calendar?**
+Yes. You can push upcoming subscription renewal reminders directly to Google Calendar or download standard `.ics` calendar files for any calendar client.
